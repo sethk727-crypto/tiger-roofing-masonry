@@ -166,6 +166,33 @@
           <span class="storm-subnote"><i class="fa-solid fa-shield-halved"></i> Licensed, insured & insurance-claim certified</span>
         </div>
       </div>
+
+      <!-- Storm alert signup: same Google Sheet as the contact form, marked by Lead Source -->
+      <div class="alert-signup" id="storm-alerts">
+        <div class="alert-signup-copy">
+          <h3><i class="fa-solid fa-bell"></i> Get storm alerts for your town</h3>
+          <p>We'll email you when a damaging storm is headed your way or just came through, with what to check on your roof.</p>
+        </div>
+        <form id="alert-form" class="alert-form" action="https://api.sheetmonkey.io/form/33RiaTBpV2HTTSmvNYuukX" method="POST">
+          <input type="hidden" name="x-sheetmonkey-redirect" value="">
+          <input type="hidden" name="Lead Source" value="Storm Alert Signup">
+          <input type="hidden" name="Email Consent" value="Yes - storm alert emails">
+          <input type="text" name="_gotcha" class="hp-field" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <div class="alert-fields">
+            <div class="alert-field alert-field-email">
+              <label for="alert-email">Email</label>
+              <input type="email" id="alert-email" name="Email Address" autocomplete="email" placeholder="you@example.com" required>
+            </div>
+            <div class="alert-field alert-field-zip">
+              <label for="alert-zip">ZIP code</label>
+              <input type="text" id="alert-zip" name="ZIP Code" autocomplete="postal-code" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" title="Enter your 5-digit ZIP code" placeholder="19073" required>
+            </div>
+            <button type="submit" id="alert-btn">Send me alerts</button>
+          </div>
+          <p class="alert-status" id="alert-status" role="status" aria-live="polite"></p>
+          <p class="alert-note">By signing up you agree to get storm alert emails from Tiger Custom Construction. Unsubscribe anytime.</p>
+        </form>
+      </div>
     </section>
 
     <section class="services-section">
