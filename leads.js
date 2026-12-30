@@ -1,26 +1,30 @@
 // Sends every form on the site. Loaded before script.js and landing.js.
 // Each lead goes to two places at once, so one being down never loses it:
-//   1. SheetMonkey -> Google Sheet (decides what the visitor sees)
-//   2. Airtable webhook -> saves the lead and emails the owner
+//   1. The "Tiger Roofing & Masonry" Google Form -> its response sheet, and
+//      Google emails the owner about each new response
+//   2. SheetMonkey -> Google Sheet (decides what the visitor sees)
 const SHEET_ENDPOINT = 'https://api.sheetmonkey.io/form/33RiaTBpV2HTTSmvNYuukX';
-const LEAD_WEBHOOK = 'https://hooks.airtable.com/workflows/v1/genericWebhook/appCNUQl9ceWR2e4o/wfl2vEWPQG9ayk02g/wtrXRBfOAGUFBkN9G';
+const GOOGLE_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSc6Nn-9UtByXHDt2HZIblwIRALdp62IZyx-bYD830-fGkDsgA/formResponse';
 
-function sendLeadAlert(lead) {
-  // Airtable doesn't answer cross-site requests, so "no-cors" sends without
+function sendToGoogleForm(lead) {
+  const source = lead['Lead Source'] || 'Website';
+  const details = [lead['ZIP Code'], lead['Project Details & Requirements'], 'From: ' + source];
+  // Every question on the form is required, and the service has to be one of
+  // the form's own choices. If the form's questions change, update this too.
+  const page = source.split(' (')[0]; // without the ad name
+  const service = /storm/i.test(page) ? 'Storm Damage' : /leak/i.test(page) ? 'Need Help' : 'Free inspection';
+  // Google doesn't answer cross-site requests, so "no-cors" sends without
   // reading the reply. keepalive lets it finish if the visitor leaves.
-  fetch(LEAD_WEBHOOK, {
+  fetch(GOOGLE_FORM, {
     method: 'POST',
     mode: 'no-cors',
     keepalive: true,
     body: new URLSearchParams({
-      source: lead['Lead Source'] || '',
-      name: lead['Client Full Name'] || lead['Lead Source'] || '',
-      phone: lead['Phone Number'] || '',
-      email: lead['Email Address'] || '',
-      zip: lead['ZIP Code'] || '',
-      message: lead['Project Details & Requirements'] || '',
-      roi: lead['ROI Estimate'] || '',
-      submitted: lead['Submitted At'] || ''
+      'entry.77538640': lead['Client Full Name'] || source,
+      'entry.277650936': lead['Email Address'] || 'none given',
+      'entry.631030443': lead['Phone Number'] || 'none given',
+      'entry.1674799395': details.filter(Boolean).join('. '),
+      'entry.2047309544': service
     })
   }).catch(() => {});
 }
@@ -48,7 +52,7 @@ async function sendToSheet(formEl, extra) {
   }) + ' ET';
   Object.assign(payload, extra);
   payload['Lead Source'] = (payload['Lead Source'] || 'Website') + adSource();
-  sendLeadAlert(payload);
+  sendToGoogleForm(payload);
 
   const res = await fetch(SHEET_ENDPOINT, {
     method: 'POST',

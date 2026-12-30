@@ -1,4 +1,4 @@
-// Appointment form on the ad pages (roof-leak-repair, storm-damage).
+// Appointment form on the ad pages (roof-leak-repair, roof-replacement, storm-damage).
 (() => {
   const form = document.getElementById('book-form');
   const btn = document.getElementById('book-btn');
@@ -19,8 +19,7 @@
       // Everything Tom needs before calling, in one line.
       await sendToSheet(form, {
         'Project Details & Requirements': form.elements.problem.value +
-          '. Call them: ' + form.elements.when.value +
-          '. Location: ' + form.elements.town.value
+          '. Call them: ' + form.elements.when.value
       });
       form.reset();
       status.className = 'book-status ok';

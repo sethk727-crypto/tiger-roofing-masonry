@@ -1,4 +1,4 @@
-/* Ad pages: roof-leak-repair and storm-damage. */
+/* Ad pages: roof-leak-repair, roof-replacement and storm-damage. */
 :root { --bg: #0a0a0c; --surface: #17171b; --line: rgba(255,255,255,.14); --orange: #f97316; --text: #fff; --muted: #b6bbc5; }
 * { margin: 0; padding: 0; box-sizing: border-box; }
 html { scroll-behavior: smooth; }
