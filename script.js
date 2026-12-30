@@ -188,6 +188,31 @@ document.addEventListener('DOMContentLoaded', () => {
   const formBtn = document.getElementById('form-btn');
   const form = document.getElementById('tiger-form');
 
+  // Instant alert: this webhook starts an Airtable automation that saves the
+  // lead and emails the owners. It runs beside the Google Sheet, so if one
+  // service is down the other still gets the lead.
+  const LEAD_WEBHOOK = 'https://hooks.airtable.com/workflows/v1/genericWebhook/appCNUQl9ceWR2e4o/wfl2vEWPQG9ayk02g/wtrXRBfOAGUFBkN9G';
+
+  function sendLeadAlert(lead) {
+    // Airtable doesn't answer cross-site requests, so "no-cors" sends without
+    // reading the reply. keepalive lets it finish if the visitor leaves.
+    fetch(LEAD_WEBHOOK, {
+      method: 'POST',
+      mode: 'no-cors',
+      keepalive: true,
+      body: new URLSearchParams({
+        source: lead['Lead Source'] || '',
+        name: lead['Client Full Name'] || lead['Lead Source'] || '',
+        phone: lead['Phone Number'] || '',
+        email: lead['Email Address'] || '',
+        zip: lead['ZIP Code'] || '',
+        message: lead['Project Details & Requirements'] || '',
+        roi: lead['ROI Estimate'] || '',
+        submitted: lead['Submitted At'] || ''
+      })
+    }).catch(() => {}); // the sheet request decides what the visitor sees
+  }
+
   // Named fields become sheet columns. Shared by the contact and alert forms.
   async function sendToSheet(formEl, extra) {
     const payload = {};
@@ -202,6 +227,7 @@ document.addEventListener('DOMContentLoaded', () => {
       timeStyle: 'short'
     }) + ' ET';
     Object.assign(payload, extra);
+    sendLeadAlert(payload);
 
     const res = await fetch(SHEET_ENDPOINT, {
       method: 'POST',
