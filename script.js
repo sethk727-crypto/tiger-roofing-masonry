@@ -183,59 +183,11 @@ document.addEventListener('DOMContentLoaded', () => {
   // Google Sheet. Button states reflect the ACTUAL request outcome, the
   // honeypot silently drops bots, and a failed request keeps the visitor's
   // answers on screen so nothing is ever lost.
-  const SHEET_ENDPOINT = 'https://api.sheetmonkey.io/form/33RiaTBpV2HTTSmvNYuukX';
   const FORM_BTN_DEFAULT = 'ACTIVATE MY EVALUATION & SECURE BLUEPRINT';
   const formBtn = document.getElementById('form-btn');
   const form = document.getElementById('tiger-form');
 
-  // Instant alert: this webhook starts an Airtable automation that saves the
-  // lead and emails the owners. It runs beside the Google Sheet, so if one
-  // service is down the other still gets the lead.
-  const LEAD_WEBHOOK = 'https://hooks.airtable.com/workflows/v1/genericWebhook/appCNUQl9ceWR2e4o/wfl2vEWPQG9ayk02g/wtrXRBfOAGUFBkN9G';
-
-  function sendLeadAlert(lead) {
-    // Airtable doesn't answer cross-site requests, so "no-cors" sends without
-    // reading the reply. keepalive lets it finish if the visitor leaves.
-    fetch(LEAD_WEBHOOK, {
-      method: 'POST',
-      mode: 'no-cors',
-      keepalive: true,
-      body: new URLSearchParams({
-        source: lead['Lead Source'] || '',
-        name: lead['Client Full Name'] || lead['Lead Source'] || '',
-        phone: lead['Phone Number'] || '',
-        email: lead['Email Address'] || '',
-        zip: lead['ZIP Code'] || '',
-        message: lead['Project Details & Requirements'] || '',
-        roi: lead['ROI Estimate'] || '',
-        submitted: lead['Submitted At'] || ''
-      })
-    }).catch(() => {}); // the sheet request decides what the visitor sees
-  }
-
-  // Named fields become sheet columns. Shared by the contact and alert forms.
-  async function sendToSheet(formEl, extra) {
-    const payload = {};
-    new FormData(formEl).forEach((value, key) => {
-      if (key === '_gotcha' || key.indexOf('x-sheetmonkey') === 0) return;
-      if (typeof value === 'string' && value.trim() === '') return;
-      payload[key] = value;
-    });
-    payload['Submitted At'] = new Date().toLocaleString('en-US', {
-      timeZone: 'America/New_York',
-      dateStyle: 'medium',
-      timeStyle: 'short'
-    }) + ' ET';
-    Object.assign(payload, extra);
-    sendLeadAlert(payload);
-
-    const res = await fetch(SHEET_ENDPOINT, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    if (!res.ok) throw new Error('SheetMonkey responded ' + res.status);
-  }
+  // sendToSheet() comes from leads.js, which the ad pages share.
 
   function setFormBtn(html, color, glow, disabled) {
     formBtn.innerHTML = html;
