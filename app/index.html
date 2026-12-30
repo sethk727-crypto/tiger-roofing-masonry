@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="format-detection" content="telephone=no">
+<!-- The page can only talk to this site and to Google Apps Script, whatever ends up in it. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; worker-src 'self'; form-action 'none'; base-uri 'none'">
+<title>Tiger Roofing &amp; Masonry</title>
+<link rel="apple-touch-icon" href="/app/icons/icon-180.png">
+<link rel="icon" href="/app/icons/icon-192.png">
+<meta name="theme-color" content="#0a0a0c">
+<meta name="apple-mobile-web-app-title" content="Tiger Leads">
+<script src="/app/push.js"></script>
+<style>
+:root { --bg: #0a0a0c; --card: #17171b; --field: #0a0a0c; --line: rgba(255,255,255,.2); --orange: #f97316; --text: #fff; --soft: #d0d4dc; --bad: #ffb3a8; --good: #6ee79a; color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-text-size-adjust: 100%; background: var(--bg); }
+body { background: var(--bg); color: var(--text); font: 400 1.0625rem/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; padding-bottom: calc(6rem + env(safe-area-inset-bottom)); overflow-wrap: anywhere; -webkit-tap-highlight-color: transparent; }
+a { color: inherit; text-decoration: none; }
+a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; touch-action: manipulation; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+[hidden] { display: none !important; }
+svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+h1 { font-size: 1.75rem; line-height: 1.15; font-weight: 800; letter-spacing: -.02em; }
+h2 { font-size: 1.125rem; line-height: 1.25; font-weight: 800; margin: 1.6rem 0 .6rem; }
+.soft { color: var(--soft); }
+.page { max-width: 40rem; margin: 0 auto; padding: env(safe-area-inset-top) max(1rem, env(safe-area-inset-right)) 0 max(1rem, env(safe-area-inset-left)); }
+
+header { display: flex; align-items: center; gap: .75rem; padding: .75rem 0 .9rem; }
+header img { height: 3rem; width: auto; flex: none; }
+header div { flex: 1; min-width: 0; }
+header p { color: var(--soft); }
+
+.btn { display: flex; align-items: center; justify-content: center; gap: .55rem; width: 100%; min-height: 3.5rem; padding: .5rem 1rem; border-radius: 10px; font-weight: 700; text-align: center; overflow-wrap: break-word; border: 2px solid var(--line); background: var(--card); }
+.btn.main { background: var(--orange); border-color: var(--orange); color: #0a0a0c; font-weight: 800; }
+.btn:active, .tile:active, .open:active { filter: brightness(1.35); }
+.btn:disabled { opacity: .6; cursor: default; }
+.btn.quiet { border-color: transparent; background: none; color: var(--soft); }
+.btn.quiet.sure { color: #0a0a0c; background: var(--bad); }
+.icon { min-width: 3.25rem; min-height: 3.25rem; display: grid; place-items: center; border-radius: 10px; flex: none; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.stack { display: grid; gap: .6rem; }
+.err { color: var(--bad); font-weight: 600; }
+.err:empty { display: none; }
+
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.tile { display: flex; flex-direction: column; justify-content: flex-start; text-align: left; background: var(--card); border: 2px solid var(--line); border-radius: 12px; padding: .7rem .9rem .75rem; min-height: 5.6rem; }
+.tile b { display: block; font-size: 2.5rem; line-height: 1; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; margin-bottom: .3rem; }
+.tile span { display: block; font-weight: 600; }
+.tile.hot { border-color: var(--orange); }
+.tile.hot b { color: var(--orange); }
+.storm { display: flex; align-items: center; gap: .7rem; min-height: 3.5rem; padding: .55rem .9rem; margin-top: .6rem; border: 2px solid var(--line); border-radius: 12px; }
+.storm div { flex: 1; min-width: 0; }
+.storm b { display: block; line-height: 1.25; }
+.storm small { font-size: .9375rem; color: var(--soft); }
+.storm.on { background: var(--orange); border-color: var(--orange); color: #0a0a0c; }
+.storm.on small { color: #0a0a0c; }
+.storm.off { border-color: var(--bad); }
+.storm em { font-style: normal; font-weight: 700; text-decoration: underline; text-underline-offset: .2em; padding: .5rem 0; }
+
+.list { display: grid; gap: .6rem; list-style: none; }
+.card { display: flex; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.open { flex: 1; min-width: 0; text-align: left; padding: .75rem .5rem .8rem .9rem; background: var(--card); }
+.open strong { display: block; font-size: 1.1875rem; line-height: 1.2; font-weight: 800; }
+.open span { display: block; }
+.clip { display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.when { font-weight: 700; margin-top: .1rem; }
+.when.late { color: var(--bad); }
+.when.key { color: var(--orange); }
+.go { flex: none; width: 4.75rem; margin: .5rem; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; min-height: 4rem; font-weight: 800; background: var(--orange); color: #0a0a0c; }
+.card { flex-wrap: wrap; }
+.wide { flex: 1 0 100%; padding: 0 .5rem .5rem; }
+.asks { color: var(--orange); font-weight: 800; }
+.sub:has(+ .asks) { margin-bottom: .1rem; }
+dialog .pair > * { min-width: 0; }
+dialog .pair input { width: 100%; min-width: 0; padding-left: .7rem; padding-right: .5rem; }
+.asks.past { color: var(--soft); font-weight: 600; }
+.say { background: #0a0a0c; border-left: 4px solid var(--line); padding: .7rem .9rem; border-radius: 0 8px 8px 0; }
+.go.map { background: none; border: 2px solid var(--line); color: var(--text); }
+.done { text-align: center; padding: 2.4rem 1rem 1.2rem; }
+.done svg { width: 4rem; height: 4rem; color: var(--good); margin: 0 auto .6rem; display: block; }
+.done strong { display: block; font-size: 1.5rem; font-weight: 800; }
+.none { color: var(--soft); }
+.foot { color: var(--soft); text-align: center; padding: 1.4rem 0 .4rem; }
+
+.field { margin-bottom: .9rem; }
+.field label { display: block; font-weight: 700; margin-bottom: .3rem; }
+input, select, textarea { width: 100%; min-width: 0; min-height: 3.4rem; padding: .7rem .9rem; background: var(--field); border: 2px solid rgba(255,255,255,.42); border-radius: 10px; font-size: 1.125rem; -webkit-appearance: none; appearance: none; }
+select { background-image: linear-gradient(45deg, transparent 50%, #fff 50%), linear-gradient(135deg, #fff 50%, transparent 50%); background-position: right 1.2rem center, right .85rem center; background-size: .38rem .38rem; background-repeat: no-repeat; padding-right: 2.4rem; }
+textarea { min-height: 5.5rem; resize: vertical; display: block; }
+::placeholder { color: #a5abb7; opacity: 1; }
+input:focus, select:focus, textarea:focus { outline: 3px solid var(--orange); outline-offset: 0; border-color: transparent; }
+details { margin-bottom: .9rem; }
+summary { min-height: 3.25rem; display: flex; align-items: center; gap: .5rem; font-weight: 700; cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary svg { transition: transform .15s; }
+details[open] summary svg { transform: rotate(45deg); }
+.dupe { border: 2px solid var(--orange); border-radius: 10px; padding: .7rem .9rem; margin-bottom: .9rem; }
+.dupe button { font-weight: 800; text-decoration: underline; text-underline-offset: .2em; min-height: 3rem; }
+
+.chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0 1rem; }
+.chips button { min-height: 2.9rem; padding: 0 .85rem; border: 2px solid var(--line); border-radius: 99px; font-weight: 700; }
+.chips button[aria-pressed=true] { background: #fff; color: #0a0a0c; border-color: #fff; }
+
+.bar { display: flex; justify-content: space-between; margin: 0 -.5rem; padding: .4rem 0 .5rem; }
+.bar button { display: flex; align-items: center; gap: .25rem; min-height: 3.25rem; padding: 0 .75rem; font-weight: 700; }
+.sub { margin: .3rem 0 1rem; font-weight: 700; }
+.sub .late { color: var(--bad); } .sub .key { color: var(--orange); }
+.call { min-height: 4.75rem; font-size: 1.375rem; margin-bottom: .6rem; line-height: 1.15; }
+.call svg { width: 1.75rem; height: 1.75rem; }
+.facts { margin-top: 1.1rem; border-top: 1px solid var(--line); }
+.facts div { padding: .7rem 0; border-bottom: 1px solid var(--line); }
+.facts dt { color: var(--soft); font-size: .9375rem; }
+.facts dd { font-size: 1.125rem; white-space: pre-line; }
+.facts a { text-decoration: underline; text-underline-offset: .2em; }
+.plan { display: flex; align-items: center; gap: .75rem; background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--orange); border-radius: 10px; padding: .55rem .5rem .55rem .9rem; margin-bottom: .6rem; }
+.plan div { flex: 1; min-width: 0; }
+.plan button { min-height: 3.1rem; padding: 0 .9rem; font-weight: 700; border: 2px solid var(--line); border-radius: 10px; flex: none; }
+.statuses { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.statuses button { min-height: 3.4rem; padding: .3rem; border: 2px solid var(--line); border-radius: 10px; font-weight: 700; line-height: 1.15; background: var(--card); overflow-wrap: normal; }
+.statuses button[aria-pressed=true] { background: #fff; border-color: #fff; color: #0a0a0c; }
+.notes { list-style: none; margin-top: 1rem; }
+.notes li { padding: .65rem 0; border-top: 1px solid var(--line); white-space: pre-line; }
+.notes time { display: block; color: var(--soft); font-size: .9375rem; }
+.gap { margin-top: .6rem; }
+.after { margin-bottom: .6rem; }
+
+nav { position: fixed; inset: auto 0 0 0; background: #17171b; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 5; }
+nav div { max-width: 40rem; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); }
+nav button { min-height: 4.4rem; padding-bottom: .35rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem; font-weight: 700; font-size: 1rem; color: var(--soft); position: relative; border-top: 4px solid transparent; }
+nav button[aria-current=page] { color: #fff; border-top-color: var(--orange); }
+nav button:focus-visible { outline-offset: -4px; }
+nav i { position: absolute; top: .3rem; left: calc(50% + .6rem); min-width: 1.5rem; height: 1.5rem; padding: 0 .35rem; border-radius: 99px; background: var(--orange); color: #0a0a0c; font: 800 .9375rem/1.5rem system-ui, sans-serif; text-align: center; }
+
+dialog { position: fixed; inset: auto 0 0 0; margin: 0 auto; width: 100%; max-width: 32rem; max-height: 92vh; overflow: auto; background: #1d1d22; color: var(--text); border: 0; border-top: 4px solid var(--orange); border-radius: 16px 16px 0 0; padding: 1.2rem 1rem calc(1.2rem + env(safe-area-inset-bottom)); }
+dialog::backdrop { background: rgba(0,0,0,.72); }
+dialog h2 { margin: 0 0 .35rem; font-size: 1.375rem; }
+dialog p { margin-bottom: 1rem; }
+.close { color: #ffd29a; font-weight: 700; }
+.close:empty { display: none; }
+dialog .btn { background: #2a2a31; }
+dialog .btn.main { background: var(--orange); }
+dialog .btn.quiet { background: none; }
+dialog .btn.quiet.sure { background: var(--bad); }
+.or { margin: 1rem 0 .3rem; font-weight: 700; }
+@media (min-width: 700px) { dialog { inset: 0; margin: auto; height: fit-content; border-radius: 16px; } }
+
+.alert { border: 2px solid var(--line); border-radius: 12px; padding: .8rem .9rem .9rem; margin-top: .6rem; }
+.alert b { display: block; font-size: 1.125rem; }
+.alert p { margin: .15rem 0 .7rem; color: var(--soft); }
+.alert p:last-child, .alert ol:last-child { margin-bottom: 0; }
+.alert ol { padding-left: 1.4rem; margin-top: .3rem; }
+.alert li { padding: .15rem 0; }
+.periods { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-bottom: .8rem; }
+.periods button { min-height: 3.25rem; border: 2px solid var(--line); border-radius: 10px; font-weight: 700; line-height: 1.15; }
+.periods button[aria-pressed=true] { background: #fff; border-color: #fff; color: #0a0a0c; }
+.won { background: var(--card); border: 2px solid var(--good); border-radius: 12px; padding: .8rem .9rem .9rem; margin-top: .8rem; }
+.won + .won { margin-top: .6rem; }
+.won.key { border-color: var(--orange); }
+.won.key b { color: #fff; }
+.won b { display: block; font-size: 2.5rem; line-height: 1.05; font-weight: 800; letter-spacing: -.03em; color: var(--good); }
+.count { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: .7rem 0; border-bottom: 1px solid var(--line); }
+.facts .count dt { font-size: 1.0625rem; color: var(--text); }
+.count dd { font-size: 1.5rem; line-height: 1.1; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; flex: none; max-width: 55%; }
+.count dd.words { font-size: 1.125rem; font-weight: 700; }
+.from { width: 100%; border-collapse: collapse; }
+.from th { overflow-wrap: normal; }
+.from th + th { padding-left: .75rem; }
+.from th { text-align: right; color: var(--soft); font-weight: 600; font-size: .9375rem; padding: 0 0 .3rem; }
+.from th:first-child { text-align: left; }
+.from td { border-top: 1px solid var(--line); padding: .6rem 0 .6rem .75rem; text-align: right; font-weight: 800; font-size: 1.1875rem; vertical-align: top; font-variant-numeric: tabular-nums; }
+.from td:first-child { text-align: left; padding-left: 0; font-weight: 700; font-size: 1.0625rem; }
+.from td span { display: block; font-weight: 400; color: var(--soft); }
+.fine { color: var(--soft); font-size: .9375rem; margin-top: .8rem; }
+.quietly { margin-top: 2rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+@media (max-width: 350px) { .page .pair .btn { padding: .4rem; gap: .4rem; } dialog .pair { grid-template-columns: 1fr; gap: 0; } header p { font-size: .9375rem; } }
+
+#toast { position: fixed; left: 1rem; right: 1rem; bottom: calc(5.4rem + env(safe-area-inset-bottom)); max-width: 30rem; margin: 0 auto; background: #fff; color: #0a0a0c; font-weight: 700; padding: .85rem 1rem; border-radius: 10px; text-align: center; z-index: 6; }
+#toast:empty { display: none; }
+.stale { background: #3a1512; border: 2px solid var(--bad); border-radius: 12px; padding: .7rem .9rem; margin-bottom: .6rem; }
+.stale button { font-weight: 800; text-decoration: underline; text-underline-offset: .2em; min-height: 2.8rem; }
+@media (prefers-reduced-motion: reduce) { summary svg { transition: none; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <main id="main" tabindex="-1"></main>
+</div>
+<nav id="tabs" aria-label="Screens" hidden><div></div></nav>
+<dialog id="sheet"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+'use strict';
+var TZ = 'America/New_York';
+var STORM_MAP = 'https://sethk727-crypto.github.io/Roofing-Master-Data/';
+var STATUSES = ['New', 'Called', 'Visit booked', 'Quoted', 'Won', 'Lost']; // plus Junk, which is kept out of the way
+var TIMES = ['As soon as possible', 'Morning, 8 to 12', 'Afternoon, 12 to 5', 'Evening, 5 to 7'];
+var NO_SAVE = "That didn't save. Check your signal, then try again. What you typed is still here.";
+var ICONS = {
+  phone: 'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z',
+  text: 'M21 11.5a8.4 8.4 0 0 1-9 8.5 9 9 0 0 1-3.9-.9L3 21l1.9-5.1A8.4 8.4 0 0 1 4 12a8.5 8.5 0 0 1 17-.5z',
+  map: 'M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  today: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
+  list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
+  plus: 'M12 5v14M5 12h14', back: 'M15 18l-6-6 6-6', check: 'M20 6 9 17l-5-5', again: 'M21 4v6h-6M3 20v-6h6M4.5 9a8 8 0 0 1 13.4-3L21 10M3 14l3.1 4a8 8 0 0 0 13.4-3',
+  bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0', cal: 'M4 5h16v16H4zM16 3v4M8 3v4M4 10h16',
+  chart: 'M4 20V10M12 20V4M20 20v-7', storm: 'M19 16.9A5 5 0 0 0 18 7h-1.3A8 8 0 1 0 4 15.2M13 11l-4 6h6l-4 6'
+};
+
+var data = null, view = { v: 'today' }, loadedAt = 0, loading = false, loadError = '', skew = 0;
+var query = '', filter = 'All', showAll = {}, noteDrafts = {}, scrolls = {}, addForm = null, period = 'week', reports = {}, alertState = '', went = 0, heardBack = false;
+var main = document.getElementById('main'), sheet = document.getElementById('sheet'), toastBox = document.getElementById('toast'), tabs = document.getElementById('tabs');
+
+// ---- building the page. Text always goes in as text, never as HTML.
+function el(tag, props) {
+  var e = document.createElement(tag), p = props || {};
+  Object.keys(p).forEach(function (k) {
+    if (p[k] === undefined || p[k] === null || p[k] === false) return;
+    if (k === 'text') e.textContent = p[k];
+    else if (k === 'on') e.addEventListener('click', p[k]);
+    else if (k === 'cls') e.className = p[k];
+    else e.setAttribute(k, p[k] === true ? '' : p[k]);
+  });
+  for (var i = 2; i < arguments.length; i++) [].concat(arguments[i]).forEach(function (c) { if (c) e.append(c); });
+  return e;
+}
+function icon(name) {
+  var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', ICONS[name]); s.append(p);
+  return s;
+}
+// Web pages open in a new tab; tel:, sms: and mailto: go straight to the phone's own app.
+function link(href, cls, label) { var web = /^https:/.test(href); return el('a', { href: href, cls: cls, target: web ? '_blank' : null, rel: web ? 'noopener noreferrer' : null, 'aria-label': label }); }
+function toast(text) {
+  toastBox.textContent = text; clearTimeout(toast.t);
+  toast.t = setTimeout(function () { toastBox.textContent = ''; }, 4000);
+}
+
+// ---- time, always Eastern, whatever the phone is set to
+function wall(ms) {
+  var p = {};
+  new Intl.DateTimeFormat('en-US', { timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+    .formatToParts(new Date(ms)).forEach(function (x) { p[x.type] = x.value; });
+  return p.year + '-' + p.month + '-' + p.day + ' ' + p.hour + ':' + p.minute;
+}
+function now() { return Date.now() + skew; }
+function today() { return wall(now()).slice(0, 10); }
+function asUtc(w) { return Date.parse(w.slice(0, 10) + 'T' + (w.slice(11) || '12:00') + ':00Z'); }
+function addDays(ymd, n) { return new Date(asUtc(ymd) + n * 86400000).toISOString().slice(0, 10); }
+function daysAway(w) { return Math.round((asUtc(w.slice(0, 10)) - asUtc(today())) / 86400000); }
+function clock(w) { return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' }).format(asUtc(w)).replace(/\s/, '\u00a0'); }
+function dayName(w, long) {
+  var n = daysAway(w);
+  if (n === 0) return 'Today';
+  if (n === 1) return 'Tomorrow';
+  if (n === -1) return 'Yesterday';
+  return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: long ? 'long' : 'short', month: long ? 'long' : 'short', day: 'numeric' }).format(asUtc(w));
+}
+function lower(s) { return /^(Today|Tomorrow|Yesterday)/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s; }
+function many(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
+function wait(ms) { return span((now() - ms) / 60000); }
+function span(minutes) {
+  var m = Math.max(1, Math.round(minutes));
+  return m < 60 ? many(m, 'minute') : m < 2880 ? many(Math.floor(m / 60), 'hour') : many(Math.floor(m / 1440), 'day');
+}
+function hourText(w) { return clock(w).replace(':00', ''); }
+function addMinutes(w, n) { return new Date(asUtc(w) + n * 60000).toISOString().slice(0, 16).replace('T', ' '); }
+function weekday(w) { return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long' }).format(asUtc(w)); }
+function shortDay(w) { return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(asUtc(w)); }
+function dueText(w) {
+  var n = daysAway(w), timed = w.slice(11) !== '08:00';
+  if (n < 0) return 'Overdue since ' + lower(dayName(w));
+  if (n === 0 && timed) return (w < wall(now()) ? 'Was due ' : 'Due ') + clock(w);
+  return 'Due ' + lower(dayName(w)) + (timed ? ', ' + clock(w) : '');
+}
+
+// ---- the private link: #d=<which Google script>&k=<secret key>, plus &lead=<id> at times.
+// It stays in the address bar on purpose: an iPhone saves the current address to the
+// Home Screen, and the saved app starts with none of Safari's storage.
+var key = null;
+function linkFrom(text) {
+  var q = String(text || ''), d = /[#?&]d=([\w-]+)(?=&|$)/.exec(q) || /^https:\/\/script\.google\.com\/(?:[\w.-]+\/)*s\/([\w-]+)\/exec/.exec(q.trim()), k = /[#?&]k=(\w{32,})(?=&|$)/.exec(q.trim());
+  return d && k ? { d: d[1], k: k[1] } : null;
+}
+function savedLink() { try { var l = JSON.parse(localStorage.getItem('link')); return l && linkFrom('#d=' + l.d + '&k=' + l.k); } catch (e) { return null; } }
+function leadInBar() { var m = /[#&]lead=([\w-]{1,40})(?=&|$)/.exec(location.hash); return m ? m[1] : ''; }
+function tidyBar() { // the plain link, so a lead is never what gets saved to the Home Screen
+  try { history.replaceState(history.state, '', '#d=' + key.d + '&k=' + key.k); } catch (e) { /* only cosmetic */ }
+}
+
+// ---- talking to the server
+var SLOW = 30000;
+function send(fn, args) {
+  if (!key) return Promise.reject(new Error('No link'));
+  return fetch('https://script.google.com/macros/s/' + key.d + '/exec', {
+    method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // plain text needs no extra permission check
+    body: JSON.stringify({ k: key.k, api: 'call', fn: fn, args: args || [] })
+  }).then(function (res) { if (!res.ok) throw new Error('Answered ' + res.status); return res.json(); });
+}
+// Always answers with the server's {ok: ...} object, or fails after 30 seconds.
+function call(fn, args) {
+  return new Promise(function (yes, no) { setTimeout(function () { no(new Error('No answer')); }, SLOW); send(fn, args).then(yes, no); });
+}
+function server(fn, args, ok, fail) {
+  var over = false, t = setTimeout(function () { over = true; fail('slow'); }, SLOW);
+  send(fn, args).then(function (r) {
+    clearTimeout(t);
+    if (r && r.error === 'bad link') return badLink();
+    if (r && r.ok) ok(r); // a late answer still counts
+    else if (!over) fail((r && r.error) || 'failed', !!(r && r.error));
+  }, function () { clearTimeout(t); if (!over) fail('failed'); });
+}
+
+// Runs one save from a button. The same save sent twice carries the same number,
+// so the server can tell a retry from a new save.
+var sent = {};
+function save(btn, errBox, fn, args, ok, fixedId) {
+  if (btn.disabled) return;
+  var key = fn + JSON.stringify(fixedId || args);
+  var id = sent[key] = sent[key] || 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+  var kids = [].slice.call(btn.childNodes), finished = false;
+  var group = [].slice.call((btn.closest('form, dialog, .statuses') || btn.parentNode).querySelectorAll('button'));
+  group.forEach(function (b) { b.disabled = true; });
+  btn.replaceChildren('Saving...'); btn.setAttribute('aria-busy', 'true');
+  errBox.textContent = '';
+  var still = setTimeout(function () { btn.replaceChildren('Still saving...'); }, 7000);
+  function reset() { clearTimeout(still); group.forEach(function (b) { b.disabled = false; }); btn.removeAttribute('aria-busy'); btn.replaceChildren.apply(btn, kids); }
+  server(fn, [id].concat(args), function (r) {
+    if (r.lead) keep(r.lead);
+    if (finished) return;
+    finished = true; delete sent[key]; reset(); ok(r);
+  }, function (msg, told) {
+    reset(); errBox.textContent = told ? msg : NO_SAVE; errBox.scrollIntoView({ block: 'nearest' });
+  });
+}
+function errBox() { return el('p', { cls: 'err', role: 'alert' }); }
+
+function keep(lead) {
+  if (!data) return;
+  reports = {}; // the numbers may have changed
+  var i = data.leads.findIndex(function (l) { return l.id === lead.id; });
+  if (i < 0) data.leads.push(lead); else data.leads[i] = lead;
+}
+function find(id) { return data.leads.find(function (l) { return l.id === id; }); }
+
+function load() {
+  if (loading) return;
+  loading = true;
+  if (!data) { drawLoading(false); load.t = setTimeout(function () { if (!data && loading) drawLoading(true); }, 7000); }
+  var started = Date.now();
+  server('getData', [], function (r) {
+    var first = !data;
+    loading = false; loadError = ''; clearTimeout(load.t);
+    skew = r.now - (started + Date.now()) / 2; loadedAt = Date.now(); data = r;
+    if (first) linkWorks();
+    var wanted = wantLead; wantLead = '';
+    if (wanted && find(wanted)) { if (sheet.open) sheet.close(); go({ v: 'lead', id: wanted }); }
+    else { if (wanted) toast('That lead is no longer in the Sheet.'); if (!busyTyping()) draw(); }
+    askAboutCall();
+  }, function () {
+    loading = false; loadError = 'x'; clearTimeout(load.t);
+    if (!data) drawLoadFailed(); else if (!busyTyping()) draw();
+  });
+}
+var wantLead = '';
+function openWanted() { // from an email link or a tapped phone alert
+  var id = leadInBar();
+  if (!id) return;
+  tidyBar();
+  if (data && find(id)) { if (sheet.open) sheet.close(); go({ v: 'lead', id: id }); } else { wantLead = id; load(); }
+}
+window.addEventListener('hashchange', function () {
+  var next = linkFrom(location.hash);
+  if (next && (!key || next.d !== key.d || next.k !== key.k)) return location.reload(); // a different private link was opened
+  if (key) openWanted();
+});
+function linkWorks() {
+  try { localStorage.setItem('link', JSON.stringify(key)); } catch (e) { /* the address bar still has it */ }
+  if (window.TigerPush) Promise.resolve(TigerPush.ready({ d: key.d, k: key.k }, call)).catch(function () {}).then(checkAlerts);
+}
+function busyTyping() { var a = document.activeElement; return sheet.open || view.v === 'add' || (a && main.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)); }
+function refreshIfOld() { if (!document.hidden && data && Date.now() - loadedAt > 60000) load(); }
+
+// ---- moving between screens
+function go(next, quiet) {
+  scrolls[view.v] = window.scrollY;
+  view = next;
+  if (!quiet) try { history.pushState(next, ''); went++; } catch (e) { /* back button on the phone will not step through screens */ }
+  draw();
+  window.scrollTo(0, next.v === 'lead' || next.v === 'add' ? 0 : scrolls[next.v] || 0);
+}
+function back() {
+  var to = view.from || 'today';
+  if (!went) return go({ v: to }, true);
+  heardBack = false;
+  history.back();
+  setTimeout(function () { if (!heardBack) go({ v: to }, true); }, 400);
+}
+window.addEventListener('popstate', function (e) {
+  if (leadInBar()) return; // hashchange handles this one
+  heardBack = true; went = Math.max(0, went - 1);
+  if (!data) return;
+  if (sheet.open) sheet.close();
+  go(e.state && e.state.v ? e.state : { v: 'today' }, true);
+});
+function openLead(l) { go({ v: 'lead', id: l.id, from: view.v === 'leads' ? 'leads' : 'today' }); }
+
+function draw() {
+  if (!data) return;
+  if (view.v === 'lead' && !find(view.id)) view = { v: 'leads' };
+  var parts = { today: drawToday, leads: drawLeads, add: drawAdd, lead: drawLead, report: drawReport }[view.v]();
+  main.replaceChildren.apply(main, parts);
+  drawTabs();
+}
+function drawTabs() {
+  var n = toCall().length, on = view.v === 'lead' ? view.from || 'today' : view.v;
+  tabs.hidden = false;
+  tabs.firstChild.replaceChildren.apply(tabs.firstChild, [['today', 'Today', 'today'], ['leads', 'Leads', 'list'], ['add', 'Add lead', 'plus'], ['report', 'Report', 'chart']].map(function (t) {
+    return el('button', { type: 'button', 'aria-current': on === t[0] ? 'page' : null, on: function () { if (view.v === t[0]) window.scrollTo(0, 0); else go({ v: t[0] }); } },
+      icon(t[2]), el('span', { text: t[1] }), t[0] === 'today' && n ? el('i', { text: n > 99 ? '99+' : n, 'aria-label': n + ' to call' }) : null);
+  }));
+}
+function head(title, sub) {
+  var img = el('img', { src: '/img/logo-small.png', alt: 'Tiger Roofing & Masonry', width: 208, height: 225 });
+  img.addEventListener('error', function () { img.remove(); });
+  return el('header', {}, img, el('div', {}, el('h1', { text: title }), sub ? el('p', { text: sub }) : null),
+    el('button', { type: 'button', cls: 'icon', 'aria-label': 'Check for new leads', on: function () { toast('Checking...'); load(); if (view.v === 'report') loadReport(true); } }, icon('again')));
+}
+function drawLoading(slow) {
+  main.replaceChildren(el('div', { cls: 'done' }, el('strong', { text: slow ? 'Still loading...' : 'Loading...' }), el('p', { cls: 'soft', text: slow ? 'The signal may be weak here.' : 'Tiger Roofing & Masonry' })));
+}
+function drawLoadFailed() {
+  main.replaceChildren(el('div', { cls: 'done' }, el('strong', { text: "Can't load your leads" }), el('p', { cls: 'soft', text: 'Check your signal, then try again.' }), el('button', { type: 'button', cls: 'btn main gap', text: 'Try again', on: load })));
+}
+function badLink() {
+  try { localStorage.removeItem('link'); } catch (e) { /* nothing saved */ }
+  data = null; key = null; tabs.hidden = true; if (sheet.open) sheet.close();
+  askForLink("This link isn't valid", 'Open the newest link from your email, or paste it here.');
+}
+function askForLink(title, text) {
+  var err = errBox(), f = el('form', { novalidate: true }, input('Paste your private link', 'link', { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' }), err, el('button', { type: 'submit', cls: 'btn main', text: 'Open' }));
+  f.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var l = linkFrom(f.elements.link.value);
+    if (!l) { err.textContent = "That isn't the link from your email. Copy the whole link and paste it here."; return; }
+    key = l; tidyBar(); load();
+  });
+  main.replaceChildren(el('div', { cls: 'done' }, el('strong', { text: title }), el('p', { cls: 'soft', text: text })), f);
+}
+function staleNote() {
+  if (!loadError) return null;
+  return el('div', { cls: 'stale' }, el('p', { text: "Can't get new leads right now. This list is from " + clock(wall(loadedAt + skew)) + '.' }), el('button', { type: 'button', text: 'Try again', on: load }));
+}
+
+// ---- Today
+function real() { return data.leads.filter(function (l) { return l.status !== 'Junk'; }); }
+// The visit asked for on the website, while nothing is booked. Ahead means it can still be confirmed.
+function asks(l) {
+  if (!l.wants || l.visit || (l.status !== 'New' && l.status !== 'Called')) return null;
+  return l.wants > wall(now()) ? { ahead: true, text: 'Wants a visit ' + shortDay(l.wants) + ', ' + hourText(l.wants) + ' to ' + hourText(addMinutes(l.wants, 120)) } : { ahead: false, text: 'Asked for ' + shortDay(l.wants) };
+}
+function bySoonest(a, b) { return a.wants < b.wants ? -1 : a.wants > b.wants ? 1 : a.created - b.created; }
+function fresh() {
+  var all = data.leads.filter(function (l) { return l.status === 'New'; }), first = function (l) { var a = asks(l); return !!a && a.ahead; };
+  return all.filter(first).sort(bySoonest).concat(all.filter(function (l) { return !first(l); }).sort(function (a, b) { return a.created - b.created; }));
+}
+// Called, asked for a visit, still not booked. A follow-up set before that day speaks for itself.
+function asking() {
+  var t = today();
+  return data.leads.filter(function (l) { var a = asks(l); return a && a.ahead && l.status === 'Called' && (!l.followUp || (l.followUp.slice(0, 10) > t && l.followUp.slice(0, 10) > l.wants.slice(0, 10))); }).sort(bySoonest);
+}
+function due() { var t = today(); return real().filter(function (l) { return l.status !== 'New' && l.followUp && l.followUp.slice(0, 10) <= t; }).sort(function (a, b) { return a.followUp < b.followUp ? -1 : 1; }); }
+function toCall() { return fresh().concat(asking(), due()); }
+function visitsOn(day) { return real().filter(function (l) { return l.visit.slice(0, 10) === day; }).sort(function (a, b) { return a.visit < b.visit ? -1 : 1; }); }
+
+function drawToday() {
+  var f = fresh(), k = asking(), d = due(), t = today(), v1 = visitsOn(t), v2 = visitsOn(addDays(t, 1)), calls = f.length + k.length + d.length;
+  var next = v1.find(function (l) { return l.visit >= wall(now()); });
+  var date = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }).format(asUtc(t));
+  var callsAt = el('div'), visitsAt = el('div');
+  function jump(to) { return function () { to.scrollIntoView({ block: 'start' }); }; }
+
+  if (calls) {
+    if (f.length) callsAt.append(el('h2', { text: 'Not called yet' }), cards('fresh', f, function (l) {
+      return callCard(l, ['Waiting ' + wait(l.created), now() - l.created > 86400000 ? 'late' : 'key'], [l.problem, l.best && 'Best time: ' + l.best]);
+    }));
+    if (k.length) callsAt.append(el('h2', { text: 'Asked for a visit, not booked yet' }), cards('asking', k, function (l) { return callCard(l, null, [l.problem]); }));
+    if (d.length) callsAt.append(el('h2', { text: 'Follow up' }), cards('due', d, function (l) {
+      return callCard(l, [dueText(l.followUp), l.followUp.slice(0, 10) < t ? 'late' : ''], [l.problem]);
+    }));
+  } else {
+    callsAt.append(el('div', { cls: 'done' }, icon('check'), el('strong', { text: 'All caught up' }),
+      el('p', { cls: 'soft', text: 'Nobody is waiting on a call.' + (v1.length || v2.length ? '' : ' No visits today or tomorrow.') })));
+  }
+  if (v1.length) visitsAt.append(el('h2', { text: 'Visits today' }), cards('v1', v1, visitCard));
+  if (v2.length) visitsAt.append(el('h2', { text: 'Visits tomorrow' }), cards('v2', v2, visitCard));
+
+  return [head('Today', date), staleNote(),
+    el('div', { cls: 'tiles' },
+      el('button', { type: 'button', cls: 'tile' + (calls ? ' hot' : ''), on: jump(callsAt) }, el('b', { text: calls }), el('span', { text: 'to call' })),
+      el('button', { type: 'button', cls: 'tile', on: jump(visitsAt) }, el('b', { text: v1.length }), el('span', { text: v1.length === 1 ? 'visit today' : 'visits today' }), next ? el('span', { cls: 'soft', text: 'Next at ' + clock(next.visit) }) : null)),
+    stormLine(), alertCard(), callsAt, visitsAt,
+    data.signups ? el('p', { cls: 'foot', text: many(data.signups, 'person').replace('persons', 'people') + ' signed up for storm alerts' }) : null
+  ].filter(Boolean);
+}
+
+function stormLine() {
+  var s = data.storm, t = now(), live = s.alerts.filter(function (a) { return a.to > t; }), old = !s.good || t - s.good > 2.25 * 3600000;
+  var checked = s.good ? lower(dayName(wall(s.good))) + ' ' + clock(wall(s.good)) : '', title, sub, cls = '';
+  if (live.length) {
+    var names = [], counties = [];
+    live.forEach(function (a) { if (names.indexOf(a.event) < 0) names.push(a.event); a.counties.forEach(function (c) { if (counties.indexOf(c) < 0) counties.push(c); }); });
+    var starts = Math.min.apply(null, live.map(function (a) { return a.from; })), ends = wall(Math.max.apply(null, live.map(function (a) { return a.to; })));
+    title = names.join(', '); cls = ' on';
+    sub = counties.join(', ') + '. ' + (starts > t ? 'Starts ' + lower(dayName(wall(starts))) + ' ' + clock(wall(starts)) : 'Until ' + clock(ends) + (daysAway(ends) ? ' ' + lower(dayName(ends)) : ''));
+  } else if (s.hit) {
+    title = s.hit.text; cls = ' on'; sub = 'Storm hit ' + lower(dayName(s.hit.day));
+  } else if (old) {
+    title = "Storm check isn't working"; cls = ' off'; sub = '';
+  } else { title = 'No storms'; sub = 'Checked ' + checked; }
+  if (old) sub = (sub ? sub + '. ' : '') + (checked ? 'Last good check: ' + checked : 'No good check yet');
+  var a = link(STORM_MAP, 'storm' + cls);
+  a.append(icon('storm'), el('div', {}, el('b', { text: title }), el('small', { text: sub })), el('em', { text: 'Map' }));
+  return a;
+}
+
+function cards(name, leads, make) {
+  var max = showAll[name] || 8, ul = el('ul', { cls: 'list' });
+  leads.slice(0, max).forEach(function (l) { ul.append(make(l)); });
+  if (leads.length > max) ul.append(el('li', {}, el('button', { type: 'button', cls: 'btn', text: 'Show ' + Math.min(25, leads.length - max) + ' more', on: function () { showAll[name] = max + 25; draw(); } })));
+  return ul;
+}
+function callCard(l, when, lines) {
+  var ask = asks(l), open = el('button', { type: 'button', cls: 'open', on: function () { openLead(l); } }, ask ? el('span', { cls: 'asks' + (ask.ahead ? '' : ' past'), text: ask.text }) : null, el('strong', { cls: 'clip', text: l.name }), when ? el('span', { cls: 'when ' + when[1], text: when[0] }) : null);
+  lines.filter(Boolean).forEach(function (t) { open.append(el('span', { cls: 'clip soft', text: t })); });
+  return el('li', { cls: 'card' }, open, l.tel ? callLink(l, 'go', 'Call') : null, ask && ask.ahead ? el('div', { cls: 'wide' }, confirmBtn(l)) : null);
+}
+function confirmBtn(l) { return el('button', { type: 'button', cls: 'btn', 'aria-label': 'Confirm this visit for ' + l.name, on: function () { visitSheet(l, true); } }, icon('cal'), 'Confirm this visit'); }
+
+// ---- words to send or say. The app never sends a text; it opens Messages with it written.
+var NOT_NAMES = /^(no|none|not|name|unknown|test|testing|mr|mrs|ms|miss|dr|the|a|roof|storm|website|google|free|customer|client|owner|homeowner|home|house|company|na|anonymous|asdf|hi|hello|new|lead)$/i;
+function firstName(l) {
+  var w = l.name.trim().split(/\s+/)[0] || '';
+  if (!/^\p{L}[\p{L}'\u2019-]{1,19}$/u.test(w) || NOT_NAMES.test(w) || /\b(llc|inc|co|corp|company|church|apartments|properties|realty)\b\.?$/i.test(l.name.trim())) return '';
+  return w === w.toUpperCase() || w === w.toLowerCase() ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : w;
+}
+function hello(l) { var n = firstName(l); return 'Hi' + (n ? ' ' + n : '') + ', this is Tom with Tiger Roofing & Masonry. '; }
+function visitText(l, remind) {
+  var n = daysAway(l.visit), at = hourText(l.visit).replace('\u00a0', ' ');
+  return hello(l) + (remind && n <= 1 ? "Just a reminder that I'm coming to look at your roof " + (n === 1 ? 'tomorrow' : 'today') + ' at ' + at + '.' : "You're set for a free roof inspection " + shortDay(l.visit) + ' at ' + at + '.') + ' Reply here if you need to change it.';
+}
+// "?&body=" is the form that both iPhone and Android Messages understand.
+function textLink(l, words, cls) { var a = link('sms:' + l.tel + '?&body=' + encodeURIComponent(words), cls || 'btn', 'Text ' + l.name + ' about the visit'); a.append(icon('text'), 'Text them'); return a; }
+
+function near(at, id) { // another booked visit within an hour of this one
+  return real().filter(function (l) { return l.id !== id && l.visit && l.status !== 'Lost' && Math.abs(asUtc(l.visit) - asUtc(at)) <= 3600000; })[0];
+}
+function toSay(l) {
+  var a = asks(l), start = "Hi, this is Tom with Tiger Roofing & Masonry. ";
+  if (a && a.ahead) return start + 'You asked for a visit ' + weekday(l.wants) + ' between ' + hourText(l.wants) + ' and ' + hourText(addMinutes(l.wants, 120)) + '. Does that still work?';
+  var free = [], want = [['10:00', '10'], ['14:00', '2']];
+  for (var d = 1; d < 30 && free.length < 2; d++) {
+    var day = addDays(today(), d), n = new Date(asUtc(day)).getUTCDay(), w = want[free.length];
+    if (n > 0 && n < 6 && !near(day + ' ' + w[0], '')) free.push((d < 7 ? weekday(day) : shortDay(day)) + ' at ' + w[1]);
+  }
+  return start + 'You asked us about your roof. I can come look at it for free.' + (free.length === 2 ? ' Is ' + free[0] + ' or ' + free[1] + ' better?' : ' What day works for you?');
+}
+
+function visitCard(l) {
+  var where = l.address || 'No address yet', open = el('button', { type: 'button', cls: 'open', on: function () { openLead(l); } },
+    el('strong', { text: clock(l.visit) }), el('span', { cls: 'when clip', text: l.name }), el('span', { cls: 'soft clip', text: where }));
+  var a = null;
+  if (l.address) { a = link(mapUrl(l), 'go map', 'Directions to ' + l.name); a.append(icon('map'), el('span', { text: 'Map' })); }
+  return el('li', { cls: 'card' }, open, a, l.tel && l.visit >= wall(now()) ? el('div', { cls: 'wide' }, textLink(l, visitText(l, true))) : null);
+}
+function mapUrl(l) { return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(l.address); }
+function callLink(l, cls, text) {
+  var a = link('tel:' + l.tel, cls, 'Call ' + l.name + ' ' + l.phone);
+  a.append(icon('phone'), el('span', { text: text }));
+  a.addEventListener('click', function () { startCall(l); });
+  return a;
+}
+
+// ---- after a call. The phone may reload the page during a long call, so the
+// open question is kept on this phone, not only in memory.
+var calling = null;
+function startCall(l) {
+  calling = { id: l.id, at: Date.now() };
+  try { localStorage.setItem('calling', JSON.stringify(calling)); } catch (e) { /* memory is enough most of the time */ }
+  setTimeout(askAboutCall, 3500); // for phones that keep the page on screen during a call
+}
+function endCall() { calling = null; try { localStorage.removeItem('calling'); } catch (e) { /* nothing stored */ } }
+function askAboutCall() {
+  if (!calling) try { calling = JSON.parse(localStorage.getItem('calling')); } catch (e) { calling = null; }
+  if (!calling || document.hidden || !data || sheet.open) return;
+  var l = find(calling.id);
+  if (!l || Date.now() - calling.at > 4 * 3600000) return endCall();
+  var err = errBox();
+  function result(what, after) { return function (e) { save(e.currentTarget, err, 'callResult', [l.id, what], function (r) { endCall(); sheet.close(); after(r.lead); }); }; }
+  openSheet('Did you reach them?', l.name + ', ' + l.phone, [el('div', { cls: 'stack' },
+    el('button', { type: 'button', cls: 'btn main', text: 'Reached', on: result('reached', function (x) {
+      if (view.v !== 'lead' || view.id !== x.id) openLead(x); else draw();
+      toast(x.visit ? 'Saved' : 'Saved. Book a visit or set a reminder?');
+    }) }),
+    el('button', { type: 'button', cls: 'btn', text: 'No answer', on: result('no answer', function () { draw(); toast("Saved. They're on tomorrow's list."); }) }),
+    err, el('button', { type: 'button', cls: 'btn quiet', text: 'Not now', on: function () { endCall(); sheet.close(); } }))]);
+}
+document.addEventListener('visibilitychange', function () { if (!document.hidden) { askAboutCall(); refreshIfOld(); checkAlerts(); } });
+window.addEventListener('pageshow', function () { askAboutCall(); refreshIfOld(); });
+setInterval(refreshIfOld, 180000);
+
+// ---- Leads
+function drawLeads() {
+  var list = el('div'), chips = el('div', { cls: 'chips', role: 'group', 'aria-label': 'Show' });
+  var box = el('input', { type: 'search', placeholder: 'Name, phone, town or problem', 'aria-label': 'Search leads', autocomplete: 'off', enterkeyhint: 'search' });
+  box.value = query;
+  function hits(from) {
+    var words = query.toLowerCase().split(/\s+/).filter(Boolean), digits = query.replace(/\D/g, '');
+    return from.filter(function (l) {
+      var all = [l.name, l.phone, l.address, l.problem, l.email, l.source].join(' ').toLowerCase();
+      return words.every(function (w) { return all.indexOf(w) >= 0; }) || (digits.length >= 3 && !/[a-z]/i.test(query) && l.phone.replace(/\D/g, '').indexOf(digits) >= 0);
+    });
+  }
+  function fill() {
+    var junk = hits(data.leads.filter(function (l) { return l.status === 'Junk'; })), found = hits(real());
+    if (filter === 'Junk') { if (!junk.length && !query) filter = 'All'; }
+    chips.replaceChildren.apply(chips, ['All'].concat(STATUSES, junk.length || filter === 'Junk' ? ['Junk'] : []).map(function (s) {
+      var n = s === 'All' ? found.length : s === 'Junk' ? junk.length : found.filter(function (l) { return l.status === s; }).length;
+      return el('button', { type: 'button', 'aria-pressed': String(filter === s), text: s + ' ' + n, on: function () { filter = s; showAll.leads = 0; fill(); } });
+    }));
+    var show = (filter === 'Junk' ? junk : found).filter(function (l) { return filter === 'All' || l.status === filter; }).sort(function (a, b) { return b.created - a.created; });
+    if (show.length) {
+      var max = showAll.leads || 30, ul = el('ul', { cls: 'list' });
+      show.slice(0, max).forEach(function (l) { ul.append(leadCard(l)); });
+      if (show.length > max) ul.append(el('li', {}, el('button', { type: 'button', cls: 'btn', text: 'Show more', on: function () { showAll.leads = max + 50; fill(); } })));
+      list.replaceChildren(ul);
+    } else list.replaceChildren(el('p', { cls: 'none', text: !data.leads.length ? 'No leads yet. New ones from the website show up here.' : query ? 'Nothing matches "' + query + '"' + (filter === 'All' ? '.' : ' in ' + filter + '.') : 'No leads marked ' + filter + '.' }));
+  }
+  box.addEventListener('input', function () { query = box.value.trim(); showAll.leads = 0; fill(); });
+  fill();
+  return [head('Leads'), staleNote(), box, chips, list].filter(Boolean);
+}
+function leadCard(l) {
+  var open = l.status !== 'Won' && l.status !== 'Lost' && l.status !== 'Junk';
+  var c = callCard(l, [l.status === 'New' ? 'New, waiting ' + wait(l.created) : l.status, l.status === 'New' ? 'key' : ''], [
+    l.visit && l.visit >= wall(now()) ? 'Visit ' + lower(dayName(l.visit)) + ', ' + clock(l.visit) : l.followUp ? dueText(l.followUp) : '', l.problem || l.address]);
+  if (!open && c.lastChild.matches('.go')) c.lastChild.remove();
+  return c;
+}
+
+// ---- one lead
+function drawLead() {
+  var l = find(view.id), from = view.from || 'today', ahead = l.visit && l.visit >= wall(now());
+  var statusErr = errBox(), planErr = errBox(), noteErr = errBox();
+  var sub = el('p', { cls: 'sub' });
+  if (l.status === 'New') sub.append(el('span', { cls: now() - l.created > 86400000 ? 'late' : 'key', text: 'Not called yet. Waiting ' + wait(l.created) + '.' }));
+  else sub.append(l.status === 'Junk' ? 'Not a real lead. Hidden from your lists.' : l.status);
+
+  var call = l.tel ? callLink(l, 'btn main call', 'Call ' + l.phone) : el('button', { type: 'button', cls: 'btn call', text: 'Add a phone number', on: function () { editSheet(l); } });
+  var text = null, map;
+  if (l.tel) { text = link('sms:' + l.tel, 'btn', 'Text ' + l.name); text.append(icon('text'), 'Text'); }
+  if (l.address) { map = link(mapUrl(l), 'btn', 'Directions to ' + l.address); map.append(icon('map'), 'Directions'); }
+  else map = el('button', { type: 'button', cls: 'btn', on: function () { editSheet(l, 'address'); } }, icon('map'), 'Add address');
+
+  var facts = el('dl', { cls: 'facts' }), more = el('dl', { cls: 'facts' });
+  [['Problem', l.problem], ['Best time to call', l.best], ['Address', l.address], ['Job price', l.amount ? dollars(l.amount) : ''], ['Email', l.email], ['Came from', l.source], ['Came in', l.created ? dayName(wall(l.created)) + ', ' + clock(wall(l.created)) : '']].forEach(function (f, i) {
+    if (!f[1]) return;
+    var dd = el('dd', { text: f[1] });
+    if (f[0] === 'Email' && /^[^\s@]+@[^\s@]+$/.test(f[1])) { var a = link('mailto:' + encodeURIComponent(f[1]).replace(/%40/, '@')); a.textContent = f[1]; dd.replaceChildren(a); }
+    (i < 4 ? facts : more).append(el('div', {}, el('dt', { text: f[0] }), dd));
+  });
+
+  var plans = [];
+  if (l.visit) plans.push(el('div', { cls: 'plan' }, el('div', {}, el('b', { text: (ahead ? 'Visit ' : 'Visited ') + lower(dayName(l.visit)) + ', ' + clock(l.visit) }), l.address ? el('p', { cls: 'soft', text: l.address }) : null),
+    ahead ? el('button', { type: 'button', text: 'Change', on: function () { visitSheet(l); } }) : null));
+  if (ahead && l.tel) plans.push(el('div', { cls: 'after' }, textLink(l, visitText(l, true))));
+  if (l.followUp) plans.push(el('div', { cls: 'plan' }, el('div', {}, el('b', { text: 'Follow up' }), el('p', { cls: 'soft', text: dueText(l.followUp) })),
+    el('button', { type: 'button', text: 'Done', 'aria-label': 'Clear this follow-up', on: function (e) { save(e.currentTarget, planErr, 'remind', [l.id, ''], function () { draw(); toast('Reminder cleared'); }); } })));
+
+  var statuses = el('div', { cls: 'statuses', role: 'group', 'aria-label': 'Status' });
+  STATUSES.forEach(function (s) {
+    statuses.append(el('button', { type: 'button', text: s, 'aria-pressed': String(l.status === s), on: function (e) {
+      if (s === l.status) return;
+      if (s === 'Visit booked' && !ahead) return visitSheet(l);
+      if (s === 'Lost' && ahead) return lostSheet(l);
+      if (s === 'Quoted' || s === 'Won') return priceSheet(l, s);
+      save(e.currentTarget, statusErr, 'setStatus', [l.id, s], function () { draw(); toast('Marked ' + s); });
+    } }));
+  });
+
+  var note = el('textarea', { id: 'note', placeholder: 'What did they say?', 'aria-label': 'New note', maxlength: 2000 });
+  note.value = noteDrafts[l.id] || '';
+  note.addEventListener('input', function () { noteDrafts[l.id] = note.value; });
+  var notes = el('ul', { cls: 'notes' });
+  l.notes.forEach(function (n) { notes.append(el('li', {}, n.at ? el('time', { text: dayName(n.at) + ', ' + clock(n.at) }) : null, n.text)); });
+
+  var top = [el('div', { cls: 'bar' }, el('button', { type: 'button', on: back }, icon('back'), from === 'leads' ? 'Leads' : 'Today'), el('button', { type: 'button', text: 'Edit', on: function () { editSheet(l); } })),
+    staleNote(), el('h1', { text: l.name }), sub];
+  if (l.status === 'Junk') return top.concat([el('button', { type: 'button', cls: 'btn main', text: 'Bring it back', on: function (e) {
+    save(e.currentTarget, statusErr, 'setStatus', [l.id, 'New'], function () { draw(); toast("It's back on your call list"); });
+  } }), statusErr, facts, more, l.notes.length ? el('h2', { text: 'Notes' }) : null, notes]).filter(Boolean);
+
+  var ask = asks(l), openEnded = l.tel && !l.visit && l.status !== 'Won' && l.status !== 'Lost';
+  if (ask) top.push(el('p', { cls: 'sub asks' + (ask.ahead ? '' : ' past'), text: ask.text }));
+  return top.concat([call, ask && ask.ahead ? confirmBtn(l) : null, el('div', { cls: (text ? 'pair' : '') + (ask && ask.ahead ? ' gap' : '') }, text, map),
+    openEnded ? el('details', { cls: 'gap' }, el('summary', {}, icon('plus'), 'What to say'), el('p', { cls: 'say', text: toSay(l) })) : null, facts.firstChild ? facts : null, el('h2', { text: "What's next" })], plans, [planErr,
+    el('div', { cls: ahead ? '' : 'pair' }, el('button', { type: 'button', cls: 'btn', on: function () { remindSheet(l); } }, icon('bell'), 'Remind me'),
+      ahead ? null : el('button', { type: 'button', cls: 'btn', on: function () { visitSheet(l); } }, icon('cal'), 'Book visit')),
+    el('h2', { text: 'Status' }), statuses, statusErr,
+    el('h2', { text: 'Notes' }), note, noteErr,
+    el('button', { type: 'button', cls: 'btn gap', text: 'Save note', on: function (e) {
+      if (!note.value.trim()) { noteErr.textContent = 'Type a note first.'; note.focus(); return; }
+      save(e.currentTarget, noteErr, 'addNote', [l.id, note.value], function () { delete noteDrafts[l.id]; draw(); toast('Note saved'); });
+    } }), l.notes.length ? notes : null, more,
+    el('button', { type: 'button', cls: 'btn quiet gap', text: 'Not a real lead', on: function () { junkSheet(l); } })]).filter(Boolean);
+}
+
+// ---- sheets that slide up from the bottom
+function openSheet(title, sub, body) {
+  sheet.replaceChildren.apply(sheet, [el('h2', { id: 'sheet-title', text: title, tabindex: '-1', autofocus: true }), sub ? el('p', { cls: 'soft', text: sub }) : null].concat(body).filter(Boolean));
+  sheet.setAttribute('aria-labelledby', 'sheet-title');
+  if (!sheet.open) sheet.showModal();
+  sheet.scrollTop = 0;
+}
+function closeBtn(text) { return el('button', { type: 'button', cls: 'btn quiet', text: text || 'Close', on: function () { sheet.close(); } }); }
+function input(label, name, props, value) {
+  var i = el(props.tag || 'input', Object.assign({ id: 'f-' + name, name: name }, props, { tag: null }));
+  if (value) i.value = value;
+  return el('div', { cls: 'field' }, el('label', { 'for': 'f-' + name, text: label }), i);
+}
+
+function remindSheet(l) {
+  var err = errBox();
+  function pick(when) { return function (e) { save(e.currentTarget, err, 'remind', [l.id, when], done); }; }
+  function done(r) { sheet.close(); draw(); toast(dueText(r.lead.followUp).replace('Due', "It'll be on Today")); }
+  var day = input('Or pick a date', 'day', { type: 'date', min: today() }, '');
+  openSheet('Remind me about ' + l.name, 'It goes on your Today list, and in the 7 AM email.', [el('div', { cls: 'stack' },
+    el('button', { type: 'button', cls: 'btn', text: 'Later today', on: pick('later') }),
+    el('button', { type: 'button', cls: 'btn', text: 'Tomorrow', on: pick('tomorrow') }),
+    el('button', { type: 'button', cls: 'btn', text: 'In 3 days', on: pick('3days') })),
+    el('div', { cls: 'gap' }, day), err,
+    el('button', { type: 'button', cls: 'btn main', text: 'Use this date', on: function (e) {
+      var v = day.querySelector('input').value;
+      if (!v) { err.textContent = 'Pick a date first.'; return; }
+      save(e.currentTarget, err, 'remind', [l.id, v], done);
+    } }), closeBtn()]);
+}
+
+function visitSheet(l, confirming) {
+  var err = errBox(), ahead = l.visit && l.visit >= wall(now()), at = ahead ? l.visit : confirming ? l.wants : addDays(today(), 1) + ' 09:00', close = el('p', { cls: 'close', role: 'status' });
+  var f = el('form', { novalidate: true }, el('div', { cls: 'pair' }, input('Date', 'date', { type: 'date', min: today(), required: true }, at.slice(0, 10)), input('Time', 'time', { type: 'time', step: 300, required: true }, at.slice(11))),
+    input('Address', 'address', { type: 'text', autocomplete: 'off', placeholder: 'Street and town' }, l.address), close, err,
+    el('button', { type: 'submit', cls: 'btn main', text: ahead ? 'Save the new time' : 'Book visit' }));
+  function check() { // a warning only; it never stops a booking
+    var d = f.elements.date.value, t = f.elements.time.value, other = d && t && near(d + ' ' + t, l.id);
+    close.textContent = other ? 'Careful: you see ' + other.name + ' at ' + clock(other.visit) + ' that day.' : '';
+  }
+  f.addEventListener('input', check); check();
+  f.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var d = f.elements.date.value, t = f.elements.time.value;
+    if (!d || !t) { err.textContent = 'Pick a date and a time.'; return; }
+    if (d + ' ' + t <= wall(now())) { err.textContent = 'That time has already passed.'; return; }
+    save(f.querySelector('[type=submit]'), err, 'bookVisit', [l.id, { date: d, time: t, address: f.elements.address.value }], function (r) {
+      draw(); bookedSheet(r.lead, ahead);
+    });
+  });
+  var cancel = ahead ? el('button', { type: 'button', cls: 'btn quiet gap', text: 'Cancel this visit', on: function () {
+    if (!cancel.classList.contains('sure')) { cancel.classList.add('sure'); cancel.textContent = 'Tap again to cancel the visit'; return; }
+    save(cancel, err, 'cancelVisit', [l.id], function () { sheet.close(); draw(); toast('Visit cancelled'); });
+  } }) : null;
+  openSheet(ahead ? 'Change the visit' : confirming ? 'Confirm the visit' : 'Book a visit', l.name + '. It goes on the calendar with a reminder.', [f, cancel, closeBtn()]);
+}
+
+function bookedSheet(l, moved) {
+  var words = visitText(l, false), when = dayName(l.visit) + ', ' + clock(l.visit) + ". It's on the calendar.";
+  if (!l.tel) { sheet.close(); return toast('Visit ' + (moved ? 'moved to ' : 'booked for ') + lower(when)); }
+  openSheet(moved ? 'Visit moved' : 'Visit booked', when, [el('p', { cls: 'say', text: words }), textLink(l, words, 'btn main'), el('p', { cls: 'fine', text: 'This opens your texts with the words filled in. You press send.' }), closeBtn('Done')]);
+}
+
+function dollars(n) { return '$' + n.toFixed(n % 1 ? 2 : 0).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+function priceField(l) { return input('Job price (optional)', 'amount', { type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '$12,500', maxlength: 14 }, l.amount ? dollars(l.amount) : ''); }
+function priceOk(v, err, box) {
+  var n = v.replace(/[$,\s]/g, '');
+  if (!n || (/^\d{1,8}(\.\d{1,2})?$/.test(n) && Number(n) > 0)) return true;
+  err.textContent = 'Check the job price. Type it like 12500.'; box.focus();
+  return false;
+}
+function priceSheet(l, s) {
+  var err = errBox(), f = el('form', { novalidate: true }, priceField(l), err, el('button', { type: 'submit', cls: 'btn main', text: 'Mark ' + s }));
+  f.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = f.elements.amount.value.trim();
+    if (!priceOk(v, err, f.elements.amount)) return;
+    save(f.querySelector('[type=submit]'), err, 'setStatus', [l.id, s, v], function () { sheet.close(); draw(); toast('Marked ' + s); });
+  });
+  openSheet(s === 'Won' ? 'You won the job' : 'You gave a quote', l.name + '. No price yet? Leave it blank.', [f, closeBtn('Go back')]);
+}
+
+function junkSheet(l) {
+  var err = errBox(), ahead = l.visit && l.visit >= wall(now());
+  openSheet('Not a real lead?', l.name + ' leaves your lists, emails and report.' + (ahead ? ' The visit ' + lower(dayName(l.visit)) + ' is cancelled.' : '') + ' You can bring it back from Leads, under Junk.', [el('div', { cls: 'stack' },
+    el('button', { type: 'button', cls: 'btn main', text: "Yes, it's junk", on: function (e) { save(e.currentTarget, err, 'setStatus', [l.id, 'Junk'], function () { sheet.close(); go({ v: view.from || 'today' }, true); toast('Moved to Junk'); }); } }), err, closeBtn('Go back'))]);
+}
+
+function lostSheet(l) {
+  var err = errBox();
+  openSheet('Mark ' + l.name + ' as Lost?', 'This also cancels the visit ' + lower(dayName(l.visit)) + ', ' + clock(l.visit) + '.', [el('div', { cls: 'stack' },
+    el('button', { type: 'button', cls: 'btn main', text: 'Mark Lost and cancel the visit', on: function (e) { save(e.currentTarget, err, 'setStatus', [l.id, 'Lost'], function () { sheet.close(); draw(); toast('Marked Lost'); }); } }), err, closeBtn('Go back'))]);
+}
+
+// ---- adding and editing
+function optional(l) {
+  var best = TIMES.slice();
+  if (l.best && best.indexOf(l.best) < 0) best.push(l.best);
+  var pick = input('Best time to call', 'best', { tag: 'select' }), s = pick.querySelector('select');
+  s.append(el('option', { value: '', text: 'Any time' }));
+  best.forEach(function (b) { s.append(el('option', { text: b })); });
+  s.value = l.best || '';
+  return [input('Address', 'address', { type: 'text', autocomplete: 'off', placeholder: 'Street and town' }, l.address), input("What's the problem?", 'problem', { tag: 'textarea', maxlength: 3000 }, l.problem), pick,
+    input('Email', 'email', { type: 'email', autocomplete: 'off', inputmode: 'email' }, l.email), input('How did they find you?', 'source', { type: 'text', autocomplete: 'off', placeholder: 'Yard sign, neighbor, Google...' }, l.source)];
+}
+function basics(l) {
+  return [input('Name', 'name', { type: 'text', autocomplete: 'off', autocapitalize: 'words', maxlength: 120 }, l.name), input('Phone', 'phone', { type: 'tel', autocomplete: 'off', inputmode: 'tel', maxlength: 40 }, l.phone)];
+}
+function read(f) { var o = {}; ['name', 'phone', 'address', 'problem', 'best', 'email', 'source'].forEach(function (n) { o[n] = f.elements[n].value.trim(); }); return o; }
+function phoneOk(p, err, box) {
+  if (p.replace(/\D/g, '').length >= 10) return true;
+  err.textContent = p ? 'Check the phone number. It needs 10 digits.' : 'Type a phone number first.'; box.focus();
+  return false;
+}
+
+function drawAdd() {
+  if (!addForm) addForm = makeAddForm();
+  return [head('Add lead'), addForm];
+}
+function makeAddForm() {
+  var err = errBox(), dupe = el('div', { cls: 'dupe', hidden: true }), one = 'add' + Date.now();
+  var needs = el('button', { type: 'submit', cls: 'btn main', text: 'Save. I need to call them' });
+  var talked = el('button', { type: 'button', cls: 'btn', text: 'Save. We already talked' });
+  var f = el('form', { novalidate: true }, basics({}), dupe, el('details', {}, el('summary', {}, icon('plus'), 'Address, problem and more'), optional({})), el('div', { cls: 'stack' }, err, needs, talked));
+  function submit(btn, spoke) {
+    var d = read(f);
+    if (!phoneOk(d.phone, err, f.elements.phone)) return;
+    d.talked = spoke;
+    save(btn, err, 'addLead', [d], function (r) {
+      addForm = null; // a clean form next time
+      if (view.v !== 'add') { draw(); toast(r.lead.name + ' is saved'); } else { view = { v: 'today' }; openLead(r.lead); toast('Saved'); }
+      if (!spoke) call('sendAlerts', []).catch(function () { /* the hourly check sends it */ });
+    }, one); // one number for the whole form, so switching buttons after a bad signal cannot save twice
+  }
+  f.addEventListener('submit', function (e) { e.preventDefault(); submit(needs, false); });
+  talked.addEventListener('click', function () { submit(talked, true); });
+  f.elements.phone.addEventListener('input', function () {
+    var p = f.elements.phone.value.replace(/\D/g, '').slice(-10), same = p.length === 10 && real().find(function (l) { return l.phone.replace(/\D/g, '').slice(-10) === p; });
+    dupe.hidden = !same;
+    if (same) dupe.replaceChildren(el('p', { text: 'You already have ' + same.name + ' with this number.' }), el('button', { type: 'button', text: 'Open that lead', on: function () { openLead(same); } }));
+  });
+  return f;
+}
+function editSheet(l, focus) {
+  var err = errBox(), f = el('form', { novalidate: true }, basics(l), optional(l), priceField(l), err, el('button', { type: 'submit', cls: 'btn main', text: 'Save' }));
+  f.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var d = read(f);
+    d.amount = f.elements.amount.value.trim();
+    if ((d.phone || !d.address) && !phoneOk(d.phone, err, f.elements.phone)) return; // leads from the storm map may have only an address
+    if (!priceOk(d.amount, err, f.elements.amount)) return;
+    save(f.querySelector('[type=submit]'), err, 'updateLead', [l.id, d], function () { sheet.close(); draw(); toast('Saved'); });
+  });
+  openSheet('Edit', '', [f, closeBtn()]);
+  if (focus) f.elements[focus].focus();
+}
+
+// ---- Report
+var PERIODS = { week: 'This week', month: 'This month', year: 'This year' };
+function drawReport() {
+  var pick = el('div', { cls: 'periods', role: 'group', 'aria-label': 'Which days' }), r = reports[period];
+  Object.keys(PERIODS).forEach(function (p) { pick.append(el('button', { type: 'button', text: PERIODS[p], 'aria-pressed': String(period === p), on: function () { period = p; draw(); } })); });
+  if (!r || (!r.loading && Date.now() - r.at > 60000)) { loadReport(false); r = reports[period]; }
+  return [head('Report'), pick].concat(r.got ? reportBody(r.got, r.failed) : r.failed ? [reportFailed()] : [el('p', { cls: 'soft', text: 'Adding it up...' })], alertsCorner());
+}
+function loadReport(force) {
+  var p = period, r = reports[p] = reports[p] || {};
+  if (r.loading && !force) return;
+  r.loading = true; r.failed = false; r.at = Date.now();
+  server('report', [p], function (got) { r.loading = false; r.failed = false; r.got = got; r.at = Date.now(); if (view.v === 'report') draw(); },
+    function () { r.loading = false; r.failed = true; r.at = Date.now(); if (view.v === 'report') draw(); });
+}
+function reportFailed() {
+  return el('div', { cls: 'stale' }, el('p', { text: "Can't get the report right now. Check your signal." }), el('button', { type: 'button', text: 'Try again', on: function () { loadReport(true); draw(); } }));
+}
+function reportBody(r, failed) {
+  var days = dayName(r.from) + (r.from === r.to ? '' : ' to ' + lower(dayName(r.to)));
+  if (r.from === r.to) days = 'Today so far';
+  var out = [failed ? reportFailed() : null, el('p', { cls: 'soft', text: days })];
+  var nothing = !r.leads && !r.called && !r.visits && !r.quotes && !r.won;
+  if (nothing) out.push(el('div', { cls: 'done' }, el('strong', { text: 'Nothing here yet' }), el('p', { cls: 'soft', text: 'No new leads, calls or wins ' + PERIODS[period].toLowerCase() + '.' })));
+  else {
+    out.push(el('div', { cls: 'won key' }, el('b', { text: r.visits }), el('p', { text: (r.visits === 1 ? 'visit' : 'visits') + ' booked' }),
+      r.leads ? el('p', { cls: 'soft', text: r.gotVisit + ' of ' + many(r.leads, 'new lead') + ' got a visit (' + Math.round(100 * r.gotVisit / r.leads) + '%)' }) : null));
+    out.push(el('div', { cls: 'won' }, el('b', { text: r.won ? (r.money ? dollars(r.money) : many(r.won, 'job') + ' won') : 'No jobs won yet' }),
+      r.won ? el('p', { text: (r.money ? 'from ' + many(r.won, 'job') + ' won. ' : '') + (r.noPrice ? (r.noPrice === r.won ? (r.won === 1 ? 'It has no price yet.' : 'None of them has a price yet.') : r.noPrice + (r.noPrice === 1 ? ' has' : ' have') + ' no price yet.') : '') }) : null));
+    var list = el('dl', { cls: 'facts' });
+    [['New leads', r.leads], ['Called for the first time', r.called], ['Quotes given', r.quotes], ['Typical wait for a first call', r.firstCall === null ? 'No calls to time yet' : span(r.firstCall)]].forEach(function (x) {
+      list.append(el('div', { cls: 'count' }, el('dt', { text: x[0] }), el('dd', { cls: typeof x[1] === 'string' ? 'words' : '', text: x[1] })));
+    });
+    out.push(list, el('h2', { text: 'Where leads came from' }));
+    if (r.sources.length) {
+      var body = el('tbody');
+      r.sources.forEach(function (x) { body.append(el('tr', {}, el('td', { text: x.name }, x.ad ? el('span', { text: 'Ad: ' + x.ad }) : null), el('td', { text: x.leads }), el('td', { text: x.won }))); });
+      out.push(el('table', { cls: 'from' }, el('thead', {}, el('tr', {}, el('th', { text: 'Source', scope: 'col' }), el('th', { text: 'New leads', scope: 'col' }), el('th', { text: 'Won', scope: 'col' }))), body));
+    } else out.push(el('p', { cls: 'soft', text: 'No new leads or wins ' + PERIODS[period].toLowerCase() + '.' }));
+    out.push(el('p', { cls: 'fine', text: 'New leads count on the day they came in. Won jobs count on the day you marked them Won, even if the lead is older.' }));
+  }
+  if (r.undated) out.push(el('p', { cls: 'fine', text: (r.undated === 1 ? '1 older job is' : r.undated + ' older jobs are') + ' marked Won with no date, so not counted here.' }));
+  return out.filter(Boolean);
+}
+
+// ---- phone alerts. push.js does the work; this only shows where things stand.
+function checkAlerts() {
+  if (!window.TigerPush) return;
+  Promise.resolve(TigerPush.state()).then(function (s) {
+    if (s === alertState) return;
+    alertState = s;
+    if (data && (view.v === 'today' || view.v === 'report') && !sheet.open) draw();
+  }, function () { /* no card */ });
+}
+var BLOCKED = 'On iPhone: Settings, Notifications, Tiger Leads, Allow Notifications. On Android: hold down the Tiger Leads icon, App info, Notifications, turn them on.';
+function alertButton() {
+  var err = errBox(), b = el('button', { type: 'button', cls: 'btn main', text: 'Turn on phone alerts', on: function () {
+    var asking = TigerPush.enable(call); // straight from the tap, or an iPhone will not ask
+    b.disabled = true; b.textContent = 'Turning on...'; err.textContent = '';
+    Promise.resolve(asking).then(function (s) { if (s === 'on') toast('Phone alerts are on'); }, function () { err.textContent = "That didn't work. Check your signal, then try again."; })
+      .then(function () { b.disabled = false; b.textContent = 'Turn on phone alerts'; checkAlerts(); });
+  } });
+  return [err, b];
+}
+function alertCard() {
+  if (alertState === 'off') return el('section', { cls: 'alert' }, el('b', { text: 'Hear about new leads right away' }), el('p', { text: 'Your phone rings for new leads, storms and follow-ups.' }), alertButton());
+  if (alertState === 'needs-home-screen') return el('section', { cls: 'alert' }, el('b', { text: 'Get phone alerts' }), el('ol', {}, el('li', { text: 'Tap the Share button in Safari.' }), el('li', { text: 'Tap Add to Home Screen.' }), el('li', { text: 'Open the app from your Home Screen.' })));
+  if (alertState === 'blocked') return el('section', { cls: 'alert' }, el('b', { text: 'Phone alerts are blocked' }), el('p', { text: BLOCKED }));
+  return null;
+}
+function alertsCorner() {
+  var says = { on: 'On for this phone.', off: 'Off for this phone.', blocked: 'Blocked in this phone\'s settings.', 'needs-home-screen': 'Open the app from your Home Screen to turn them on.' }[alertState] || "This browser can't show phone alerts.";
+  var err = errBox(), box = el('section', { cls: 'quietly' }, el('b', { text: 'Phone alerts' }), el('p', { cls: 'soft', text: says }));
+  if (alertState === 'off') box.append.apply(box, alertButton());
+  if (alertState === 'on') {
+    var b = el('button', { type: 'button', cls: 'btn gap', text: 'Send a test alert', on: function () {
+      b.disabled = true; b.textContent = 'Sending...'; err.textContent = '';
+      call('pushTest', []).then(function (r) { if (r.ok) toast('Sent. It should ring in a moment.'); else err.textContent = r.error; }, function () { err.textContent = "That didn't send. Check your signal, then try again."; })
+        .then(function () { b.disabled = false; b.textContent = 'Send a test alert'; });
+    } });
+    box.append(err, b);
+  }
+  return [box];
+}
+
+// ---- start
+key = linkFrom(location.hash) || savedLink();
+wantLead = leadInBar();
+try { history.replaceState({ v: 'today' }, ''); } catch (e) { /* fine without it */ }
+if (key) { tidyBar(); load(); } else askForLink('Open your leads', 'Tap the link in your email, or paste it here.');
+})();
+</script>
+</body>
+</html>
