@@ -183,10 +183,11 @@ document.addEventListener('DOMContentLoaded', () => {
   // Google Sheet. Button states reflect the ACTUAL request outcome, the
   // honeypot silently drops bots, and a failed request keeps the visitor's
   // answers on screen so nothing is ever lost.
-  const SHEET_ENDPOINT = 'https://api.sheetmonkey.io/form/33RiaTBpV2HTTSmvNYuukX';
   const FORM_BTN_DEFAULT = 'ACTIVATE MY EVALUATION & SECURE BLUEPRINT';
   const formBtn = document.getElementById('form-btn');
   const form = document.getElementById('tiger-form');
+
+  // sendToSheet() comes from leads.js, which the ad pages share.
 
   function setFormBtn(html, color, glow, disabled) {
     formBtn.innerHTML = html;
@@ -209,32 +210,13 @@ document.addEventListener('DOMContentLoaded', () => {
       const trap = form.querySelector('input[name="_gotcha"]');
       if (trap && trap.value) { form.reset(); return; }
 
-      // Build a clean payload: named fields become sheet columns.
-      const payload = {};
-      new FormData(form).forEach((value, key) => {
-        if (key === '_gotcha' || key.indexOf('x-sheetmonkey') === 0) return;
-        if (typeof value === 'string' && value.trim() === '') return;
-        payload[key] = value;
-      });
-      payload['Submitted At'] = new Date().toLocaleString('en-US', {
-        timeZone: 'America/New_York',
-        dateStyle: 'medium',
-        timeStyle: 'short'
-      }) + ' ET';
-      payload['Lead Source'] = 'Website Contact Form';
-
       setFormBtn(
         '<i class="fa-solid fa-circle-notch fa-spin"></i> TRANSMITTING COORDINATES...',
         '#4285F4', '0 0 30px rgba(66, 133, 244, 0.8)', true
       );
 
       try {
-        const res = await fetch(SHEET_ENDPOINT, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        if (!res.ok) throw new Error('SheetMonkey responded ' + res.status);
+        await sendToSheet(form, { 'Lead Source': 'Website Contact Form' });
 
         setFormBtn(
           '<i class="fa-solid fa-check"></i> PROPOSAL LOCK SECURED',
@@ -257,6 +239,44 @@ document.addEventListener('DOMContentLoaded', () => {
           }
         }, 6000);
       }
+    });
+  }
+
+  // ==========================================
+  // 5b. STORM ALERT SIGNUP
+  // ==========================================
+  const alertForm = document.getElementById('alert-form');
+  const alertBtn = document.getElementById('alert-btn');
+  const alertStatus = document.getElementById('alert-status');
+
+  if (alertForm && alertBtn && alertStatus) {
+    alertForm.querySelector('input[name="x-sheetmonkey-redirect"]').value = window.location.href;
+
+    alertForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (alertBtn.disabled) return;
+      if (alertForm.querySelector('input[name="_gotcha"]').value) { alertForm.reset(); return; }
+
+      alertBtn.disabled = true;
+      alertBtn.textContent = 'Signing you up...';
+      alertStatus.className = 'alert-status';
+      alertStatus.textContent = '';
+      try {
+        // ZIP is repeated in a column the sheet already has, so it is kept
+        // even if the sheet has no "ZIP Code" column.
+        await sendToSheet(alertForm, {
+          'Project Details & Requirements': 'Storm alert signup, ZIP ' + document.getElementById('alert-zip').value
+        });
+        alertForm.reset();
+        alertStatus.className = 'alert-status ok';
+        alertStatus.textContent = "You're on the list. We'll email you when a storm matters for your roof.";
+      } catch (err) {
+        alertStatus.className = 'alert-status bad';
+        alertStatus.innerHTML = 'That didn\'t go through. Please try again, or call <a href="tel:6106563960">(610) 656-3960</a>.';
+      }
+      alertBtn.disabled = false;
+      alertBtn.textContent = 'Send me alerts';
+      alertStatus.scrollIntoView({ block: 'nearest' }); // keep it clear of the sticky phone bar
     });
   }
 

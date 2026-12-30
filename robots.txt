@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /storm-alerts/
+
+Sitemap: https://www.tigerroofingmasonry.co/sitemap.xml
