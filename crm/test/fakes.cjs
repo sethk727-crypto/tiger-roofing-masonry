@@ -139,7 +139,7 @@ function makeWorld(now) {
       releaseLock: () => { w.locks--; }
     }) },
     Session: { getActiveUser: () => ({ getEmail: () => w.active }), getEffectiveUser: () => ({ getEmail: () => w.me }) },
-    MailApp: { sendEmail: (m) => {
+    MailApp: { getRemainingDailyQuota: () => w.quota, sendEmail: (m) => {
       const n = m.to.split(',').length;
       if (w.mailDown || w.quota < n) throw new Error('Service invoked too many times for one day: email.');
       if (/[\r\n]/.test(m.subject)) throw new Error('line break in subject');
@@ -168,8 +168,14 @@ function makeWorld(now) {
   w.post = (body) => { const o = ctx.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }); if (o.mime !== 'application/json') throw new Error('not JSON'); return JSON.parse(o.text); };
   w.alerts = {}; w.reports = []; w.weatherDown = false; w.reportsDown = false;
   w.pushes = []; w.pushCode = 201;
+  // The forecast by square, in the units the Weather Service uses (km/h and mm). Calm unless a test says so.
+  w.gridCalls = 0; w.badSquares = []; w.outlook = {};
+  w.sky = () => ({ windGust: { values: [{ validTime: new Date(w.now).toISOString().slice(0, 13) + ':00:00+00:00/P7D', value: 30 }] } });
   w.http = (url, r) => {
     if (/push\.apple\.com|fcm\.googleapis\.com/.test(url)) { if (w.pushCode === 'throw') throw new Error('push host unreachable'); w.pushes.push(r); return w.reply('', w.pushCode); }
+    const grid = /gridpoints\/PHI\/(\d+),(\d+)$/.exec(url), spc = /outlook\/day(\d)otlk/.exec(url);
+    if (grid) { w.gridCalls++; return w.weatherDown || w.badSquares.includes(grid[1] + ',' + grid[2]) ? w.reply('down', 503) : w.reply({ properties: w.sky(Number(grid[1]), Number(grid[2])) }); }
+    if (spc) return w.weatherDown ? w.reply('down', 503) : w.reply({ features: w.outlook[spc[1]] || [] });
     if (url.includes('api.weather.gov')) return w.weatherDown ? w.reply('down', 503) : w.reply({ features: w.alerts[url.split('point=')[1]] || [] });
     if (url.includes('mesonet')) return w.reportsDown ? w.reply('down', 502) : w.reply({ data: w.reports.filter((r) => r.valid >= url.match(/begints=([^&]+)/)[1] && r.valid < url.match(/endts=([^&]+)/)[1]) });
     throw new Error('unexpected address ' + url);

@@ -61,3 +61,37 @@
     status.scrollIntoView({ block: 'nearest' });
   });
 })();
+
+// While the National Weather Service has a storm alert out for Delaware or Montgomery
+// County, say so at the top of the page. No alert, or no answer: nothing is shown.
+(async () => {
+  const kinds = ['High Wind Watch', 'High Wind Warning', 'Wind Advisory', 'Severe Thunderstorm Watch', 'Severe Thunderstorm Warning', 'Tornado Watch',
+    'Tornado Warning', 'Hurricane Watch', 'Hurricane Warning', 'Tropical Storm Watch', 'Tropical Storm Warning', 'Ice Storm Warning', 'Winter Storm Warning'];
+  const places = { Delaware: '39.92,-75.39', Montgomery: '40.12,-75.34' };
+  try {
+    const found = {};
+    await Promise.all(Object.keys(places).map(async (county) => {
+      const r = await fetch('https://api.weather.gov/alerts/active?point=' + places[county]);
+      if (!r.ok) return;
+      (await r.json()).features.forEach(({ properties: p }) => {
+        const ends = Date.parse(p.ends || p.expires);
+        if (!kinds.includes(p.event) || !(ends > Date.now())) return;
+        const a = found[p.event] = found[p.event] || { event: p.event, counties: [], ends };
+        if (!a.counties.includes(county)) a.counties.push(county);
+        a.ends = Math.max(a.ends, ends);
+      });
+    }));
+    // Warnings before watches and advisories.
+    const a = Object.values(found).sort((x, y) => / Warning$/.test(y.event) - / Warning$/.test(x.event))[0];
+    if (!a) return;
+    const until = new Date(a.ends).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'long', hour: 'numeric' });
+    const bar = document.createElement('div'), inside = document.createElement('div'), call = document.createElement('a');
+    bar.className = 'storm-now';
+    inside.className = 'wrap';
+    call.href = 'tel:+16106563960';
+    call.textContent = 'Call (610) 656-3960';
+    inside.append(a.event + ' until ' + until + ' for ' + a.counties.sort().join(' and ') + (a.counties.length > 1 ? ' counties' : ' County') + '. Worried about your roof? ', call);
+    bar.append(inside);
+    document.querySelector('.top').after(bar);
+  } catch (e) { /* the page works the same without it */ }
+})();

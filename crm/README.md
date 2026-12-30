@@ -24,6 +24,19 @@ A small phone app for the leads that come in from the website form.
 
 Anyone with the private link can see the leads. Do not forward it.
 
+## Storms
+
+- About every 3 hours the script reads the National Weather Service forecast for 200 ZIP codes and the national severe storm outlook, up to 3 days ahead. Roof danger is rated from wind gusts, rain, ice and snow (`ROOF_RULES` in `Code.gs`). When two ZIP codes face the same danger, the one with more owner-lived homes built 1990 to 2009 comes first.
+- When a storm that is hard on roofs is coming, the owners get an email and a phone alert, and **Today** lists the open leads there, with a text ready to send. Leads added from the storm map never asked us for anything, so they are left out.
+- People who signed up for storm alerts on the website get one email before and one after, at most one of each per week, between 8 AM and 7 PM. Nobody else does. The emails come from the Google account that ran setup; and tigercustom@gmail.com gets the replies.
+- Every storm email has an unsubscribe link to `/stop/`. If someone replies STOP instead, type anything in their row's `Unsubscribed` column on the `Storm Signups` tab.
+- On **Report**, at the bottom: **Email me a sample** sends both emails to the owners only, and **Turn storm emails off** stops them.
+
+## Texts and repeat forms
+
+- **Text** opens the phone's own texts with the words filled in. After it, the app asks if it was sent, and brings the person back tomorrow. The app cannot read texts, so tap **They texted back** when they answer.
+- If someone with an open lead fills out the form again, the same lead is updated and both phones ring. A new lead is made only if the old one is Won, Lost or Junk.
+
 ## No email with the link?
 
 Look in spam, then run **setup** again: it sends the same link again. To build it by hand, take the code between `/s/` and `/exec` in the web app URL, and `TOKEN` from **Project Settings > Script Properties**:

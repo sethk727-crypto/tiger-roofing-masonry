@@ -124,7 +124,7 @@ const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript', png: 'i
     const o = await start('busy'); await lead(o, 'Dana Fields').click(); await o.f.getByRole('heading', { name: 'Dana Fields' }).waitFor(); await o.shot('lead');
     for (const t of ['Water is coming in now', 'Morning, 8 to 12', 'Media 19063', 'Roof Leak Page (google / roof-leak)']) await see(o, t);
     const links = await o.f.locator('main a').evaluateAll((a) => a.map((x) => [x.getAttribute('href'), x.target, x.rel])); assert(links.length >= 3); links.forEach((l) => assert.deepStrictEqual(l.slice(1), l[0].startsWith('https:') ? ['_blank', 'noopener noreferrer'] : ['', '']));
-    assert.deepStrictEqual(links.slice(0, 3).map((l) => l[0]), ['tel:+16105550101', 'sms:+16105550101', 'https://www.google.com/maps/dir/?api=1&destination=Media%2019063']);
+    assert(/^sms:\+16105550101\?&body=Hi%20Dana/.test(links[1][0]), links[1][0]); assert.deepStrictEqual([links[0], links[2]].map((l) => l[0]), ['tel:+16105550101', 'https://www.google.com/maps/dir/?api=1&destination=Media%2019063']);
     await o.f.getByRole('link', { name: /Directions/ }).click(); await o.page.waitForTimeout(500); assert.strictEqual(o.opened.length, 1); assert.strictEqual(o.opened[0][1], '', 'the private link is not passed on');
     await o.page.evaluate(() => window.scrollTo(0, 99999)); await o.shot('lead-bottom');
     if (width === 390) { await o.page.setViewportSize({ width: 390, height: 1900 }); await o.page.evaluate(() => window.scrollTo(0, 0)); await o.shot('lead-full'); }
@@ -260,8 +260,8 @@ const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript', png: 'i
   });
   test('what to say: closed, two real weekdays with no clash', phone, async (start) => {
     const w = world('busy'); const o = await start(w); await lead(o, 'Dana Fields').click(); const say = o.f.locator('main .say'); assert.strictEqual(await say.isVisible(), false); await o.f.getByText('What to say').click(); await o.shot('what-to-say');
-    assert.strictEqual(await say.textContent(), 'Hi, this is Tom with Tiger Roofing & Masonry. You asked us about your roof. I can come look at it for free. Is Friday at 10 or Monday at 2 better?', 'Thursday 9 AM is taken, so 10 is too close');
-    await o.btn('Book visit').click(); await o.f.getByLabel('Date').fill('2027-01-04'); await o.f.getByLabel('Time').fill('14:30'); await o.dlg().getByRole('button', { name: 'Book visit' }).click(); await o.btn('Done').click(); assert.strictEqual(await say.count(), 0, 'gone once there is a visit'); await o.tab('Today').click(); await lead(o, 'Marcus Whitfield').click(); assert((await say.textContent()).endsWith('Is Friday at 10 or Tuesday at 2 better?'));
+    assert.strictEqual(await say.textContent(), 'Hi, this is Tom with Tiger Roofing & Masonry. You asked us about your roof. I can come look at it for free. Is Thursday at 2 or Monday at 2 better?', 'Thursday 9 AM is taken, so 10 is too close; Friday is New Year\'s Day');
+    await o.btn('Book visit').click(); await o.f.getByLabel('Date').fill('2027-01-04'); await o.f.getByLabel('Time').fill('14:30'); await o.dlg().getByRole('button', { name: 'Book visit' }).click(); await o.btn('Done').click(); assert.strictEqual(await say.count(), 0, 'gone once there is a visit'); await o.tab('Today').click(); await lead(o, 'Marcus Whitfield').click(); assert((await say.textContent()).endsWith('Is Thursday at 2 or Monday at 10 better?'), 'Monday at 2 is now taken');
   });
   test('the real form pages: what a homeowner picks is what the app shows', [390], async (start) => {
     const o = await start('empty'); const p = await o.ctx.newPage(); await p.clock.setFixedTime(new Date(o.w.now)); let sent = null, n = 0; await p.route((u) => !u.href.startsWith(o.SITE), (r) => { const u = r.request().url(); if (u.includes('docs.google.com')) sent = new URLSearchParams(r.request().postData()); return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: 'ok' }); });
@@ -272,6 +272,34 @@ const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript', png: 'i
       assert.deepStrictEqual([l.address, l.problem, l.best], [n + ' St. Example Rd., Media', problem, time ? '' : 'As soon as possible']); assert.strictEqual(l.wants, time ? new Date(day + ' UTC').toISOString().slice(0, 10) + (time[0] === '8' ? ' 08:00' : ' 16:00') : '');
     }
     await o.page.reload(); await see(o, 'Visitor 1'); await o.f.locator('main').getByRole('button', { name: /^(Show|See)/ }).first().click(); assert.strictEqual(await o.btn('Confirm this visit', false).count(), 8);
+  });
+  // ---- storm plan, texts and replies
+  const stormy = () => {
+    const w = world('busy'); w.now += 3 * H; w.sky = () => ({ windGust: { values: [{ validTime: '2027-01-02T20:00:00+00:00/PT3H', value: 90 }] }, quantitativePrecipitation: { values: [{ validTime: '2027-01-02T18:00:00+00:00/PT6H', value: 51 }] } });
+    w.form(formRow({ 'Client Full Name': 'Quinn Leaky', 'Phone Number': '6105550161', Address: '8 Test Rd, Garnet Valley', 'Lead Source': 'Roof Leak Page', problem: 'Water is coming in now', when: 'As soon as possible' }, '', w.now - 60000, w)); w.fire('onNewFormLead');
+    w.post({ k: w.k, api: 'add', ref: 'map-lead-01', lead: { name: 'Map Person', phone: '6105550162', address: '5 Test Rd, Garnet Valley', problem: 'Hail', source: 'StormStrike' } }); w.fire('hourlyCheck'); return w;
+  };
+  test('storm coming: where, who to text first, with the words ready', all, async (start, width) => {
+    const w = stormy(), o = await start(w, { push: 'on' }); await see(o, 'Storm coming Sat'); await see(o, 'Gusts to 56 mph and 2 inches of rain'); await see(o, 'Hardest on roofs:'); await see(o, 'Before the storm, text these people'); await o.shot('storm-plan');
+    const go = o.f.locator('a.go[href^=sms]'); assert(!(await go.evaluateAll((a) => a.map((x) => x.getAttribute('aria-label')))).includes('Text Map Person'), 'never someone who did not ask us');
+    const [to, words] = await sms(o.f.locator('a.go[aria-label="Text Quinn Leaky"]')); assert.strictEqual(to, 'sms:+16105550161'); assert.strictEqual(words, "Hi Quinn, this is Tom with Tiger Roofing & Masonry. You asked us about your roof, and Saturday looks rough: gusts to 56 mph and 2 inches of rain. I'd like to look at it before then, for free. Does Thursday at 2 work?");
+    if (width === 390) { await o.page.setViewportSize({ width: 390, height: 1700 }); await o.shot('storm-full'); }
+  });
+  test('text, confirm it was sent, they text back, book it', phone, async (start) => {
+    const o = await start('busy'), get = () => o.w.gs.getData(o.w.k).leads.find((l) => l.name === 'Dana Fields'); await lead(o, 'Dana Fields').click(); await o.f.getByRole('link', { name: 'Text Dana Fields', exact: true }).evaluate((a) => { a.addEventListener('click', (e) => e.preventDefault()); a.click(); });
+    await see(o, 'Did you send the text?'); await o.shot('text-sent'); await o.btn('Yes, sent').click(); await o.btn('They texted back').waitFor(); assert.deepStrictEqual([get().status, get().followUp], ['Called', '2026-12-31 08:00']); await o.shot('texted-lead');
+    assert((await sms(o.f.getByRole('link', { name: 'Text Dana Fields', exact: true })))[1].includes('I still have time'), 'the next text is a nudge'); await o.btn('They texted back').click(); await o.shot('they-replied'); await o.btn('Yes, book the visit').click(); await o.f.getByLabel('Date').fill('2027-01-04'); await o.f.getByLabel('Time').fill('10:00'); await o.dlg().getByRole('button', { name: 'Book visit' }).click(); await see(o, 'Visit booked'); assert.strictEqual(get().visit, '2027-01-04 10:00');
+  });
+  test('storm map leads get no ready-made text and no claim that they asked', phone, async (start) => {
+    const o = await start(stormy()); await o.tab('Leads').click(); await lead(o, 'Map Person').click(); assert.strictEqual(await o.f.getByRole('link', { name: 'Text Map Person', exact: true }).getAttribute('href'), 'sms:+16105550162'); await o.f.getByText('What to say').click(); assert(!(await o.f.locator('main .say').textContent()).includes('You asked us'));
+  });
+  test('storm emails: sample and off switch', phone, async (start) => {
+    const o = await start(stormy()); await o.tab('Report').click(); await see(o, 'On. People who signed up'); const n = o.w.mails.length; await o.btn('Email me a sample').click(); await see(o, 'Sent. Check your email.'); assert.strictEqual(o.w.mails.length, n + 4); await o.shot('storm-emails'); await o.btn('Turn storm emails off').click(); await see(o, 'Off. Nobody gets'); assert.strictEqual(o.w.props.STORM_EMAILS, 'off'); await o.btn('Turn storm emails on').click(); await see(o, 'On. People who');
+  });
+  test('the unsubscribe page', phone, async (start) => {
+    const w = world('busy'), o = await start(w), code = w.gs.stopCode_('n1@example.com'), p = await o.ctx.newPage(); const real = 'https://script.google.com/macros/s/AKfake12345/exec'; await p.route(real, (r) => { const x = w.gs.doPost({ postData: { contents: r.request().postData() } }); return r.fulfill({ contentType: x.mime, headers: { 'access-control-allow-origin': '*' }, body: x.text }); });
+    await p.goto(o.SITE + '/stop/#d=AKfake12345&s=' + '0'.repeat(32)); await p.getByRole('button').click(); await p.getByText('Reply STOP').waitFor(); await p.goto('about:blank'); await p.goto(o.SITE + '/stop/#d=AKfake12345&s=' + code); await p.screenshot({ path: OUT + '/stop.png' }); await p.getByRole('button').click(); await p.getByText("You're off the list.").waitFor(); assert(w.gs.subscribers_().find((x) => x.email === 'n1@example.com').stopped > 0);
+    await p.goto('about:blank'); await p.goto(o.SITE + '/stop/'); await p.getByText("isn't complete").waitFor(); assert.strictEqual(await p.getByRole('button').count(), 0);
   });
   test('contrast is strong enough for sunlight', [390], async (start) => {
     const o = await start(asked()); const low = async () => o.page.evaluate(() => {

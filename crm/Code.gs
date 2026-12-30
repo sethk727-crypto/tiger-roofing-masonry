@@ -48,7 +48,7 @@ function setup() {
     if (!prop_('TOKEN')) setProp_('TOKEN', (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''));
     const fresh = !ss.getSheetByName(CRM_TAB);
     const crm = tab_(CRM_TAB, Object.keys(COLS).map(function (f) { return COLS[f]; }));
-    tab_(SIGNUP_TAB, ['Signed up', 'Email', 'ZIP code']);
+    tab_(SIGNUP_TAB, ['Signed up', 'Email', 'ZIP code', 'Unsubscribed', 'Before email', 'After email']);
     const keys = tab_(KEYS_TAB, ['Form key']);
     keys.hideSheet();
     if (fresh) { // new CRM tab, so copy everything in
@@ -79,11 +79,13 @@ function setup() {
 
   CalendarApp.getDefaultCalendar().getName(); // asks for calendar permission now, not at the first visit
   alertNewLeads_();
+  try { planStorms_(); } catch (err) { console.error(err); }
   checkStorms_();
   const storm = stormState_();
 
   console.log('Copied in: ' + result.leads + ' leads, ' + result.signups + ' storm signups.' +
     (result.skipped.length ? ' Skipped as tests: ' + result.skipped.join(', ') + '.' : ''));
+  console.log(planState_().good ? 'Forecast by ZIP code: working.' : 'Forecast by ZIP code: could not be read. It tries again every hour.');
   console.log(storm.errors.length ? 'Storm check could not reach: ' + storm.errors.join('; ') : 'Storm check: working.');
   if (prop_('APP_URL')) {
     emailLink_();
@@ -144,6 +146,7 @@ function pageFunctions_() {
   return {
     getData: getData, addLead: addLead, sendAlerts: sendAlerts, updateLead: updateLead, setStatus: setStatus, callResult: callResult,
     addNote: addNote, remind: remind, bookVisit: bookVisit, cancelVisit: cancelVisit, report: report,
+    stormEmails: stormEmails, sampleStormEmails: sampleStormEmails,
     pushKey: pushKey, pushSubscribe: pushSubscribe, pushTest: pushTest, pushLatest: pushLatest
   };
 }
@@ -153,6 +156,7 @@ function answer_(body) {
   let q = null;
   try { q = JSON.parse(body); } catch (err) { q = null; }
   if (!isObject_(q)) fail_('That request could not be read.');
+  if (q.api === 'stop') return apiStop_(q); // the one request that needs no private link
   if (!tokenOk_(q.k)) return { ok: false, error: 'bad link' };
   if (q.api === 'call') {
     const allowed = pageFunctions_();
@@ -230,6 +234,9 @@ function api_(what) {
   }
 }
 
+// Extra details must never stop the leads from loading.
+function safely_(work) { try { return work(); } catch (err) { console.error(err && err.stack || err); return null; } }
+
 function json_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
@@ -246,7 +253,7 @@ function getData(k) {
     return {
       ok: true, now: Date.now(), leads: readLeads_().map(forPage_),
       signups: signups ? Math.max(0, signups.getLastRow() - 1) : 0,
-      storm: { good: s.good, alerts: s.alerts, hit: s.hit }
+      storm: { good: s.good, alerts: s.alerts, hit: s.hit }, plan: safely_(planForPage_)
     };
   });
 }
@@ -321,9 +328,15 @@ function setStatus(k, req, id, status, amount) {
 
 function callResult(k, req, id, result) {
   return guarded_(k, function () {
-    if (result !== 'reached' && result !== 'no answer') fail_('Pick Reached or No answer.');
+    if (['reached', 'no answer', 'texted', 'replied'].indexOf(result) < 0) fail_('Pick what happened.');
     return write_(req, id, function (l) {
       const today = ymd_(new Date());
+      if (result === 'texted' || result === 'replied') {
+        const out = { status: l.status === 'New' ? 'Called' : l.status, notes: note_(l.notes, result === 'texted' ? 'Texted them' : 'They texted back') };
+        const quiet = !l.followUp || l.followUp.slice(0, 10) <= today;
+        if (result === 'replied') { if (quiet) out.followUp = ''; } else if (quiet && !(l.visit && l.visit >= wall_(new Date()))) out.followUp = addDays_(today, 1) + ' 08:00'; // no reply by then? it comes back up
+        return out;
+      }
       const changes = { status: l.status === 'New' ? 'Called' : l.status };
       if (result === 'reached') {
         changes.notes = note_(l.notes, 'Called and reached them');
@@ -414,7 +427,7 @@ function onNewFormLead(e) {
 function hourlyCheck(e) {
   if (!mayRun_(e, 'hourlyCheck')) return;
   // Each step stands alone, so one failing never stops the others.
-  [function () { withLock_(function () { syncForm_(false); }); }, alertNewLeads_, followUpAlerts_, checkStorms_].forEach(function (step) {
+  [function () { withLock_(function () { syncForm_(false); }); }, alertNewLeads_, followUpAlerts_, planStorms_, checkStorms_, stormEmails_].forEach(function (step) {
     try { step(); } catch (err) { console.error(err); }
   });
 }
@@ -549,7 +562,7 @@ function weekInWords_(w) {
 // Copies any form rows not copied before. Call it inside withLock_.
 // `first` is the import at setup: no alerts for old leads, and test rows are skipped.
 function syncForm_(first) {
-  const out = { leads: 0, signups: 0, skipped: [] };
+  const out = { leads: 0, signups: 0, again: 0, skipped: [] };
   const form = book_().getSheetByName(FORM_TAB);
   if (!form) { if (first) throw new Error('No tab called "' + FORM_TAB + '" in this Sheet.'); return out; }
   const rows = form.getDataRange().getValues();
@@ -565,6 +578,7 @@ function syncForm_(first) {
   keysTab.getDataRange().getValues().forEach(function (r) { known[text_(r[0])] = true; });
   readLeads_().forEach(function (l) { if (l.key) known[l.key] = true; });
 
+  const open = first ? [] : readLeads_().filter(function (l) { return ['Won', 'Lost', 'Junk'].indexOf(l.status) < 0 && tel_(l.phone); });
   const leads = [], signups = [], keys = [];
   rows.forEach(function (r) {
     const get = function (i) { return i < 0 || r[i] === null || r[i] === undefined ? '' : r[i]; };
@@ -584,6 +598,11 @@ function syncForm_(first) {
       return;
     }
     if (first && /^test/i.test(name)) { out.skipped.push(name); return; }
+    // The same person again: keep one lead, add what is new, and ring the phone.
+    const tel = tel_(phone_(phone)), same = function (l) { return tel && tel_(l.phone) === tel; };
+    const waiting = !first && leads.filter(same)[0], old = !first && !waiting && open.filter(same)[0];
+    if (waiting) { Object.assign(waiting, again_(waiting, a, when)); return; }
+    if (old) { Object.assign(old, change_(old.id, again_(old, a, when))); out.again++; return; }
     leads.push({
       id: newId_(), created: when || new Date(), name: name || 'No name', phone: phone_(phone), email: clean_(email, 200),
       address: clean_(oneLine_(a.town), 300), problem: clean_(a.problem || given(col.service), 3000), best: clean_(a.best, 80),
@@ -640,6 +659,20 @@ function asks_(l) {
   return 'Wants a visit ' + day_(l.wants) + ', ' + hour(start) + ' to ' + hour(new Date(start.getTime() + 2 * 3600000));
 }
 
+// What changes on a lead when the same phone number fills out the form again.
+function again_(l, a, when) {
+  const now = wall_(new Date()), wants = a.wants && a.wants > now ? a.wants : '', ahead = l.visit && l.visit >= now;
+  const twice = when && Math.abs(when.getTime() - l.created) < 10 * 60000 && a.problem === l.problem && a.wants === l.wants; // a double tap
+  if (twice) return {};
+  const asked = wants ? 'Asks for ' + nice_(wants) : '';
+  const out = { notes: note_(l.notes, ['Filled out the form again', clean_(a.problem, 500), asked, a.town && l.address && a.town !== l.address && 'Address: ' + clean_(oneLine_(a.town), 300)].filter(Boolean).join('. ')) };
+  if (!l.address && a.town) out.address = clean_(oneLine_(a.town), 300);
+  if (wants && !ahead) out.wants = wants;
+  if (l.status !== 'New') out.followUp = now; // on today's list, whatever stage they are at
+  if (l.alert) out.alert = 'again';
+  return out;
+}
+
 // ---------------------------------------------------------------- alerts
 
 // Emails and pops up every new lead that has not been announced. The Alert
@@ -652,7 +685,7 @@ function alertNewLeads_() {
       const claim = l.alert.match(/^sending (\d+) ?(.*)$/);
       if (claim && now - Number(claim[1]) < 10 * 60000) return false; // another run has it
       l.done = claim ? claim[2] : l.alert;
-      if (l.status !== 'New') { change_(l.id, { alert: 'skipped' }); return false; }
+      if (l.status !== 'New' && !/\bagain\b/.test(l.done)) { change_(l.id, { alert: 'skipped' }); return false; }
       change_(l.id, { alert: 'sending ' + now + ' ' + l.done });
       return true;
     });
@@ -663,14 +696,16 @@ function alertNewLeads_() {
   const groups = todo.length > 3 ? [todo] : todo.map(function (l) { return [l]; });
   groups.forEach(function (g) {
     const l = g[0], one = g.length === 1;
-    const title = one ? 'New lead: ' + [l.name, l.phone || 'no phone'].join(' ') : g.length + ' new leads to call';
+    const back = one && /\bagain\b/.test(l.done);
+    const title = one ? (back ? 'Back again: ' : 'New lead: ') + [l.name, l.phone || 'no phone'].join(' ') : g.length + ' new leads to call';
     const done = notify_(l.done, title, one ? [
       { big: l.name },
+      back && { text: 'They filled out the form again. Call them now.' },
       asks_(l) && { text: asks_(l) + '. Call to confirm it.' },
       l.phone ? { link: 'tel:' + tel_(l.phone), label: 'Call ' + l.phone } : { text: 'No phone number given.' },
       { text: details_(l) }
     ].filter(Boolean).concat(appLink_(l.id)) : section_('New leads', g, function (x) { return [asks_(x), x.problem].filter(Boolean).join('. '); }).concat(appLink_()),
-      one ? 'Call new lead: ' + [l.name, l.phone].filter(Boolean).join(' ') : title,
+      one ? (back ? 'Call back: ' : 'Call new lead: ') + [l.name, l.phone].filter(Boolean).join(' ') : title,
       one ? [asks_(l), l.phone && 'Phone: ' + l.phone, details_(l)].filter(Boolean).join('\n')
         : g.map(function (x) { return [x.name, x.phone].filter(Boolean).join(' '); }).join('\n'),
       one ? [asks_(l), l.problem, l.phone, l.best].filter(Boolean).join('. ') : g.map(function (x) { return x.name; }).join(', '), one ? l.id : '');
@@ -712,7 +747,8 @@ function popup_(title, text) {
   ev.addPopupReminder(5);
 }
 
-// The only place email is sent, and only ever to these people.
+// Alerts and reports go only to these people. The one other place email is sent is
+// sendTo_, to people who signed up for storm emails.
 function recipients_() {
   const me = Session.getEffectiveUser().getEmail();
   return me.toLowerCase() === COMPANY_EMAIL ? [COMPANY_EMAIL] : [me, COMPANY_EMAIL];
@@ -1022,6 +1058,11 @@ function checkStorms_() {
     Object.keys(days).sort().filter(function (d) { return qualifies_(days[d]); }).forEach(function (d) {
       const h = hit_(d, days[d]);
       s.hit = { day: d, text: h.short };
+      const plan = planState_(), big = days[d].filter(function (x) { return x.what === 'hail' && x.size >= HAIL_IN; });
+      const use = big.length ? big : days[d].filter(function (x) { return x.what !== 'hail'; });
+      // Where it hit, for the storm emails and the list of people to text.
+      plan.hit = { day: d, hail: Math.max.apply(null, big.map(function (x) { return x.size; }).concat(0)), points: use.slice(0, 80).map(function (x) { return x.at; }) };
+      setProp_('PLAN', JSON.stringify(plan));
       if (!s.seen['hit ' + d] && announce_(s, 'hit ' + d, h.subject, h.text)) {
         s.seen['hit ' + d] = now.getTime();
         setProp_('STORM', JSON.stringify(s)); // saved at once, so a crash cannot send it twice
@@ -1096,7 +1137,7 @@ function fetchReports_(since, until) {
     if (!what || seen[key]) return;
     seen[key] = true;
     const day = ymd_(new Date(r.valid));
-    (days[day] = days[day] || []).push({ what: what, size: size, town: town_(r.city), county: r.county });
+    (days[day] = days[day] || []).push({ what: what, size: size, town: town_(r.city), county: r.county, at: [round_(Number(r.lat)), round_(Number(r.lon))] });
   });
   return days;
 }
@@ -1136,6 +1177,489 @@ function counties_(names) {
   const have = Object.keys(PLACES).filter(function (c) { return names.indexOf(c) >= 0; });
   if (have.length === 1 && have[0] === 'Philadelphia') return 'Philadelphia';
   return list_(have) + (have.length === 1 ? ' County' : ' counties');
+}
+
+// ---------------------------------------------------------------- storm planner
+
+// Looks a few days ahead, ZIP by ZIP, and works out where a storm is likely to be hard
+// on roofs. Then: people who signed up for storm alerts get an email, and the app lists
+// which open leads to text first. The levels are our own rule of thumb:
+//          1 rough    2 hard on roofs    3 dangerous
+const ROOF_RULES = {
+  gust: [45, 50, 60],      // highest gust that day, mph
+  ice: [0.1, 0.25, 0.5],   // inches in a day
+  rain: [1.5, 2.5, 4],
+  snow: [6, 10, 18],
+  severe: [9, 1, 2]        // severe storm outlook: 1 slight, 2 enhanced or higher
+};
+const DAYS_AHEAD = 3;      // forecasts further out change too much to act on
+const NEAR_MILES = 6;      // how close hail or damage has to be reported to count as "near you"
+const EMAIL_LEVEL = 2;     // from this level up, storm emails go out
+const KEEP_BACK = 25;      // of the 100 emails a day Gmail allows, left for lead alerts
+const SITE_ADDRESS = '3512 West Chester Pike, Newtown Square, PA 19073';
+
+// Forecast squares of the National Weather Service in Philadelphia: x, y, latitude, longitude.
+const SPOTS = '47,81,40.01,-75.23|42,74,39.87,-75.39|51,86,40.10,-75.11|44,93,40.27,-75.26|57,90,40.18,-74.91|41,84,40.09,-75.39|38,95,40.35,-75.44|49,97,40.35,-75.10|30,79,40.02,-75.72|26,68,39.78,-75.89|44,105,40.53,-75.21|32,90,40.26,-75.62|50,79,39.95,-75.17|35,72,39.86,-75.60|38,81,40.04,-75.48|22,74,39.94,-75.97|28,82,40.10,-75.75|49,103,40.49,-75.09|51,94,40.28,-75.06|55,94,40.26,-74.94|40,101,40.46,-75.35|20,65,39.75,-76.07';
+const ZIPS = (
+  '18041,East Greenville,M,6,40.42,-75.51,186|18054,Green Lane,M,6,40.35,-75.44,340|' +
+  '18073,Pennsburg,M,6,40.39,-75.47,1356|18074,Perkiomenville,M,6,40.32,-75.52,767|' +
+  '18076,Red Hill,M,6,40.37,-75.48,282|18077,Riegelsville,B,10,40.57,-75.24,149|' +
+  '18901,Doylestown,B,7,40.3,-75.15,2005|18902,Doylestown,B,7,40.35,-75.1,4314|18914,Chalfont,B,3,40.29,-75.21,2480|' +
+  '18915,Colmar,M,3,40.27,-75.26,88|18917,Dublin,B,7,40.37,-75.2,148|18920,Erwinna,B,17,40.49,-75.09,28|' +
+  '18923,Fountainville,B,7,40.35,-75.17,229|18925,Furlong,B,18,40.28,-75.06,909|' +
+  '18929,Jamison,B,18,40.26,-75.08,1734|18930,Kintnersville,B,10,40.53,-75.21,211|' +
+  '18932,Line Lexington,B,3,40.29,-75.25,0|18938,New Hope,B,7,40.35,-75.0,2129|18940,Newtown,B,19,40.26,-74.94,3383|' +
+  '18942,Ottsville,B,17,40.47,-75.17,165|18944,Perkasie,B,7,40.4,-75.23,2259|18946,Pineville,B,18,40.29,-75.0,44|' +
+  '18947,Pipersville,B,7,40.42,-75.12,875|18951,Quakertown,B,20,40.46,-75.35,4212|' +
+  '18954,Richboro,B,19,40.23,-74.99,1029|18955,Richlandtown,B,20,40.48,-75.31,145|' +
+  '18960,Sellersville,B,6,40.37,-75.33,1225|18962,Silverdale,B,3,40.34,-75.27,29|' +
+  '18964,Souderton,M,3,40.3,-75.34,1258|18966,Southampton,B,4,40.19,-75.01,1655|18969,Telford,M,6,40.33,-75.37,1208|' +
+  '18970,Trumbauersville,B,6,40.41,-75.38,54|18972,Upper Black Eddy,B,17,40.53,-75.12,223|' +
+  '18974,Warminster,B,18,40.22,-75.07,2706|18976,Warrington,B,18,40.25,-75.14,2929|' +
+  '18977,Washington Crossing,B,19,40.28,-74.87,519|19001,Abington,M,2,40.13,-75.13,73|' +
+  '19002,Ambler,M,3,40.19,-75.22,2327|19003,Ardmore,D,0,40.0,-75.3,129|19004,Bala Cynwyd,M,0,40.01,-75.23,252|' +
+  '19006,Huntingdon Valley,M,2,40.13,-75.06,606|19007,Bristol,B,4,40.12,-74.86,333|' +
+  '19008,Broomall,D,0,39.97,-75.36,493|19009,Bryn Athyn,M,2,40.14,-75.06,24|19010,Bryn Mawr,D,0,40.02,-75.33,483|' +
+  '19012,Cheltenham,M,2,40.06,-75.11,34|19013,Chester,D,1,39.84,-75.38,198|19014,Aston,D,1,39.87,-75.43,1514|' +
+  '19015,Brookhaven,D,1,39.87,-75.39,211|19018,Clifton Heights,D,1,39.92,-75.3,431|' +
+  '19020,Bensalem,B,4,40.11,-74.94,1795|19021,Croydon,B,4,40.09,-74.89,229|19022,Crum Lynne,D,1,39.86,-75.34,16|' +
+  '19023,Darby,D,0,39.92,-75.27,61|19025,Dresher,M,2,40.15,-75.16,399|19026,Drexel Hill,D,0,39.95,-75.3,154|' +
+  '19027,Elkins Park,M,2,40.07,-75.12,200|19029,Essington,D,1,39.86,-75.29,68|' +
+  '19030,Fairless Hills,B,4,40.18,-74.83,305|19031,Flourtown,M,0,40.11,-75.22,69|19032,Folcroft,D,1,39.89,-75.28,62|' +
+  '19033,Folsom,D,1,39.89,-75.33,104|19034,Fort Washington,M,2,40.13,-75.21,239|19035,Gladwyne,M,0,40.05,-75.28,249|' +
+  '19036,Glenolden,D,1,39.9,-75.29,198|19038,Glenside,M,2,40.1,-75.17,347|19040,Hatboro,M,2,40.18,-75.11,339|' +
+  '19041,Haverford,D,0,40.0,-75.32,95|19043,Holmes,D,1,39.9,-75.31,173|19044,Horsham,M,2,40.19,-75.15,384|' +
+  '19046,Jenkintown,M,2,40.1,-75.11,155|19047,Langhorne,B,4,40.18,-74.91,2257|19050,Lansdowne,D,0,39.94,-75.26,184|' +
+  '19052,Lenni,D,1,39.9,-75.44,33|19053,Feasterville Trevose,B,4,40.15,-74.97,888|' +
+  '19054,Levittown,B,4,40.17,-74.82,156|19055,Levittown,B,4,40.15,-74.84,69|19056,Levittown,B,4,40.15,-74.89,293|' +
+  '19057,Levittown,B,4,40.14,-74.86,210|19060,Garnet Valley,D,1,39.85,-75.49,2206|' +
+  '19061,Marcus Hook,D,1,39.83,-75.43,981|19063,Media,D,1,39.92,-75.41,1576|19064,Springfield,D,1,39.93,-75.34,430|' +
+  '19066,Merion Station,M,0,40.0,-75.25,39|19067,Morrisville,B,4,40.23,-74.86,3586|19070,Morton,D,1,39.91,-75.33,64|' +
+  '19072,Narberth,M,0,40.02,-75.26,127|19073,Newtown Square,D,14,39.98,-75.43,1316|19074,Norwood,D,1,39.89,-75.3,57|' +
+  '19075,Oreland,M,2,40.12,-75.19,69|19076,Prospect Park,D,1,39.89,-75.31,42|19078,Ridley Park,D,1,39.87,-75.32,77|' +
+  '19079,Sharon Hill,D,12,39.9,-75.27,40|19081,Swarthmore,D,1,39.9,-75.35,13|19082,Upper Darby,D,0,39.96,-75.27,143|' +
+  '19083,Havertown,D,0,39.98,-75.31,292|19085,Villanova,D,5,40.04,-75.35,288|19086,Wallingford,D,1,39.89,-75.37,263|' +
+  '19087,Wayne,C,5,40.06,-75.4,858|19090,Willow Grove,M,2,40.15,-75.12,151|19094,Woodlyn,D,1,39.88,-75.35,59|' +
+  '19095,Wyncote,M,2,40.09,-75.15,87|19096,Wynnewood,M,0,40.0,-75.27,142|19102,Philadelphia,P,12,39.95,-75.17,102|' +
+  '19103,Philadelphia,P,12,39.95,-75.17,484|19104,Philadelphia,P,12,39.96,-75.2,220|' +
+  '19106,Philadelphia,P,12,39.95,-75.14,423|19107,Philadelphia,P,12,39.95,-75.16,124|' +
+  '19111,Philadelphia,P,2,40.06,-75.08,573|19114,Philadelphia,P,2,40.07,-75.0,1022|' +
+  '19115,Philadelphia,P,2,40.09,-75.04,1117|19116,Philadelphia,P,2,40.12,-75.02,441|' +
+  '19118,Philadelphia,P,0,40.07,-75.21,81|19119,Philadelphia,P,0,40.05,-75.19,322|' +
+  '19120,Philadelphia,P,2,40.03,-75.12,312|19121,Philadelphia,P,12,39.98,-75.18,1056|' +
+  '19122,Philadelphia,P,12,39.98,-75.15,241|19123,Philadelphia,P,12,39.96,-75.14,898|' +
+  '19124,Philadelphia,P,12,40.02,-75.09,391|19125,Philadelphia,P,12,39.98,-75.12,250|' +
+  '19126,Philadelphia,P,2,40.06,-75.14,92|19127,Philadelphia,P,0,40.03,-75.23,194|' +
+  '19128,Philadelphia,P,0,40.05,-75.23,572|19129,Philadelphia,P,0,40.01,-75.19,280|' +
+  '19130,Philadelphia,P,12,39.97,-75.17,470|19131,Philadelphia,P,0,39.99,-75.22,143|' +
+  '19132,Philadelphia,P,0,40.0,-75.17,264|19133,Philadelphia,P,12,39.99,-75.14,167|' +
+  '19134,Philadelphia,P,12,39.99,-75.11,267|19135,Philadelphia,P,12,40.02,-75.05,145|' +
+  '19136,Philadelphia,P,2,40.04,-75.02,80|19137,Philadelphia,P,12,39.99,-75.07,149|' +
+  '19138,Philadelphia,P,0,40.06,-75.16,57|19139,Philadelphia,P,0,39.96,-75.23,243|' +
+  '19140,Philadelphia,P,12,40.01,-75.14,132|19141,Philadelphia,P,2,40.04,-75.14,24|' +
+  '19142,Philadelphia,P,12,39.92,-75.23,170|19143,Philadelphia,P,12,39.94,-75.23,82|' +
+  '19144,Philadelphia,P,0,40.03,-75.18,111|19145,Philadelphia,P,12,39.91,-75.19,705|' +
+  '19146,Philadelphia,P,12,39.94,-75.18,934|19147,Philadelphia,P,12,39.94,-75.16,844|' +
+  '19148,Philadelphia,P,12,39.91,-75.15,240|19149,Philadelphia,P,2,40.04,-75.07,167|' +
+  '19150,Philadelphia,P,2,40.07,-75.17,449|19151,Philadelphia,P,0,39.98,-75.26,109|' +
+  '19152,Philadelphia,P,2,40.06,-75.05,217|19153,Philadelphia,P,12,39.88,-75.24,6|' +
+  '19154,Philadelphia,P,2,40.1,-74.98,597|19301,Paoli,C,14,40.04,-75.48,132|19310,Atglen,C,15,39.94,-75.97,306|' +
+  '19311,Avondale,C,9,39.82,-75.77,1972|19312,Berwyn,C,14,40.03,-75.45,927|19317,Chadds Ford,C,13,39.86,-75.6,1209|' +
+  '19319,Cheyney,D,1,39.93,-75.52,18|19320,Coatesville,C,8,39.96,-75.83,5421|' +
+  '19330,Cochranville,C,9,39.87,-75.91,605|19333,Devon,C,14,40.04,-75.42,203|' +
+  '19335,Downingtown,C,8,40.02,-75.72,5736|19341,Exton,C,8,40.04,-75.64,1421|19342,Glen Mills,D,1,39.91,-75.5,2302|' +
+  '19343,Glenmoore,C,16,40.1,-75.75,965|19344,Honey Brook,C,16,40.08,-75.88,1639|' +
+  '19348,Kennett Square,C,13,39.87,-75.72,2322|19350,Landenberg,C,9,39.76,-75.8,1629|' +
+  '19352,Lincoln University,C,9,39.78,-75.89,1919|19355,Malvern,C,14,40.05,-75.53,1934|' +
+  '19362,Nottingham,C,21,39.75,-76.07,860|19363,Oxford,C,9,39.79,-75.97,1765|19365,Parkesburg,C,15,39.97,-75.92,672|' +
+  '19372,Thorndale,C,8,40.0,-75.76,140|19373,Thornton,D,13,39.9,-75.53,368|19374,Toughkenamon,C,9,39.83,-75.75,6|' +
+  '19380,West Chester,C,8,39.99,-75.6,3703|19382,West Chester,C,13,39.93,-75.61,3793|' +
+  '19390,West Grove,C,9,39.84,-75.84,1589|19401,Norristown,M,5,40.13,-75.33,512|' +
+  '19403,Norristown,M,5,40.15,-75.38,2634|19405,Bridgeport,M,5,40.1,-75.33,118|' +
+  '19406,King of Prussia,M,5,40.09,-75.39,813|19422,Blue Bell,M,5,40.16,-75.28,1682|' +
+  '19425,Chester Springs,C,16,40.1,-75.64,2791|19426,Collegeville,M,5,40.19,-75.44,6309|' +
+  '19428,Conshohocken,M,5,40.08,-75.3,942|19438,Harleysville,M,6,40.27,-75.39,3207|' +
+  '19440,Hatfield,M,3,40.28,-75.29,1026|19444,Lafayette Hill,M,0,40.09,-75.25,684|' +
+  '19446,Lansdale,M,3,40.23,-75.3,3910|19453,Mont Clare,M,5,40.14,-75.5,32|19454,North Wales,M,3,40.23,-75.24,3497|' +
+  '19460,Phoenixville,C,14,40.13,-75.53,4154|19462,Plymouth Meeting,M,5,40.12,-75.28,525|' +
+  '19464,Pottstown,M,11,40.26,-75.62,2766|19465,Pottstown,C,11,40.19,-75.69,1822|' +
+  '19468,Royersford,M,11,40.21,-75.53,4395|19473,Schwenksville,M,6,40.26,-75.48,2673|' +
+  '19475,Spring City,C,11,40.17,-75.6,940|19490,Worcester,M,3,40.2,-75.35,69|19520,Elverson,C,16,40.16,-75.8,661|' +
+  '19525,Gilbertsville,M,11,40.31,-75.59,2319').split('|');
+
+// zip, town, county, forecast square, latitude, longitude, owner-lived homes built 1990 to 2009
+// (Census Bureau 2019 to 2023 survey), the ones whose first roof is getting old.
+let zips_ = null;
+function zipList_() {
+  zips_ = zips_ || ZIPS.map(function (z) {
+    const v = z.split(',');
+    return { zip: v[0], town: v[1], county: { D: 'Delaware', M: 'Montgomery', C: 'Chester', B: 'Bucks', P: 'Philadelphia' }[v[2]], spot: Number(v[3]), lat: Number(v[4]), lon: Number(v[5]), old: Number(v[6]) };
+  });
+  return zips_;
+}
+
+// The ZIP code entry for an address, or null. A ZIP code wins; otherwise the last town named,
+// so "3512 West Chester Pike, Newtown Square" is Newtown Square.
+function place_(address) {
+  const text = String(address || ''), list = zipList_();
+  const nums = (text.match(/\b1[89]\d{3}\b/g) || []).reverse();
+  for (let i = 0; i < nums.length; i++) {
+    const hit = list.filter(function (z) { return z.zip === nums[i]; })[0];
+    if (hit) return hit;
+  }
+  let best = null, end = 0;
+  const low = ' ' + text.toLowerCase().replace(/[^a-z]+/g, ' ') + ' ';
+  list.forEach(function (z) {
+    const name = ' ' + z.town.toLowerCase() + ' ', at = low.lastIndexOf(name), stop = at + name.length;
+    if (at >= 0 && (stop > end || (stop === end && name.length > best.town.length + 2))) { best = z; end = stop; }
+  });
+  return best;
+}
+
+function planState_() {
+  try { return Object.assign({ at: 0, good: 0, spots: [] }, JSON.parse(prop_('PLAN') || '{}')); } catch (err) { return { at: 0, good: 0, spots: [] }; }
+}
+
+// Every 3 hours: a fresh forecast. Runs before checkStorms_ each hour.
+function planStorms_() {
+  const plan = planState_(), now = Date.now();
+  if (now - plan.at > 2.9 * 3600000) {
+    const errors = [], got = forecast_(errors, plan);
+    plan.spots = got.spots;
+    if (got.missed <= 4) plan.good = now; // a square or two missing keeps what it last said
+    if (errors.length) console.warn('Forecast could not be read: ' + errors.slice(0, 4).join('; ')); // tried again in an hour
+    else plan.at = now;
+    setProp_('PLAN', JSON.stringify(plan));
+  }
+  const storm = nextStorm_(plan);
+  if (!storm || storm.level < EMAIL_LEVEL) return;
+  const s = stormState_(), key = 'plan ' + storm.day;
+  if (s.seen[key]) return;
+  const first = textFirst_(storm), worst = storm.areas.slice(0, 5).map(function (a) { return a.town; });
+  const part = 'part ' + key, before = String(s.seen[part] || '').replace(/^\d+ ?/, '');
+  const subject = 'Storm coming ' + day_(storm.day) + ': ' + storm.what;
+  const done = notify_(before, subject, [
+    { big: subject },
+    { text: 'Hardest on roofs: ' + list_(worst) + '.' },
+    { text: first.length ? count_(first.length, 'person').replace('persons', 'people') + ' already asked us about a roof there. Text them before it hits. The words are ready in the app.' : 'No open leads in the way of it. Turn on the storm ads for those towns.' }
+  ].concat(appLink_()), subject, 'Hardest on roofs: ' + list_(worst) + '.', (first.length ? 'Text ' + first.length + ' first. ' : '') + 'Hardest on roofs: ' + list_(worst.slice(0, 3)));
+  const after = stormState_();
+  if (done === 'sent') { after.seen[key] = Date.now(); delete after.seen[part]; } else after.seen[part] = Date.now() + ' ' + done;
+  setProp_('STORM', JSON.stringify(after));
+}
+
+// For each forecast square: { 'yyyy-MM-dd': [level, gust, ice, rain, snow, severe] }, rough days only.
+function forecast_(errors, old) {
+  const today = ymd_(new Date()), last = addDays_(today, DAYS_AHEAD);
+  const spots = SPOTS.split('|').map(function (s) { return s.split(',').map(Number); });
+  const ask = function (list) {
+    try {
+      return UrlFetchApp.fetchAll(list.map(function (s) { return { url: 'https://api.weather.gov/gridpoints/PHI/' + s[0] + ',' + s[1], muteHttpExceptions: true }; }));
+    } catch (err) { return list.map(function () { return { getResponseCode: function () { return 'nothing'; } }; }); }
+  };
+  const severe = severeOutlook_(errors, spots);
+  const out = [], res = [];
+  let missed = 0;
+  for (let i = 0; i < spots.length; i += 8) ask(spots.slice(i, i + 8)).forEach(function (r) { res.push(r); }); // a few at a time, to be polite
+  spots.forEach(function (s, i) {
+    try {
+      let p = null;
+      try { p = fetchJson_(res[i]).properties; } catch (err) { p = fetchJson_(ask([s])[0]).properties; } // one more try
+      const gust = daily_(p.windGust, 'max'), ice = daily_(p.iceAccumulation, 'sum'), rain = daily_(p.quantitativePrecipitation, 'sum'), snow = daily_(p.snowfallAmount, 'sum');
+      if (!Object.keys(gust).length) throw new Error('no wind forecast');
+      const days = {};
+      for (let d = today; d <= last; d = addDays_(d, 1)) {
+        const v = [Math.round((gust[d] || 0) / 1.609344), round_((ice[d] || 0) / 25.4), round_((rain[d] || 0) / 25.4), round_((snow[d] || 0) / 25.4), (severe[i] || {})[d] || 0];
+        const level = roofLevel_(v);
+        if (level) days[d] = [level].concat(v);
+      }
+      out.push(days);
+    } catch (err) {
+      missed++;
+      errors.push('square ' + s[0] + ',' + s[1] + ' (' + short_(String(err)) + ')');
+      out.push((old && old.spots[i]) || {}); // keep what we last knew
+    }
+  });
+  return { spots: out, missed: missed };
+}
+
+function round_(n) { return Math.round(n * 100) / 100; }
+
+function roofLevel_(v) {
+  const step = function (rule, n) { return n >= rule[2] ? 3 : n >= rule[1] ? 2 : n >= rule[0] ? 1 : 0; };
+  let level = Math.max(step(ROOF_RULES.gust, v[0]), step(ROOF_RULES.ice, v[1]), step(ROOF_RULES.rain, v[2]), step(ROOF_RULES.snow, v[3]), v[4] >= 2 ? 3 : v[4] ? 2 : 0);
+  if (v[0] >= ROOF_RULES.gust[0] && v[2] >= 1) level++; // rain driven sideways gets under loose shingles
+  return Math.min(3, level);
+}
+
+// A forecast series by Pennsylvania day. Amounts that span midnight are split by the hour.
+function daily_(series, how) {
+  const out = {};
+  ((series && series.values) || []).forEach(function (x) {
+    const m = /^(.+)\/P(?:(\d+)D)?(?:T(?:(\d+)H)?)?/.exec(x.validTime || '');
+    if (!m || x.value === null) return;
+    const hours = Math.max(1, Number(m[2] || 0) * 24 + Number(m[3] || 0)), start = Date.parse(m[1]);
+    for (let h = 0; h < hours; h++) {
+      const d = ymd_(new Date(start + h * 3600000));
+      out[d] = how === 'max' ? Math.max(out[d] || 0, x.value) : (out[d] || 0) + x.value / hours;
+    }
+  });
+  return out;
+}
+
+// The Storm Prediction Center's severe thunderstorm outlook for the next 3 days.
+function severeOutlook_(errors, spots) {
+  const out = spots.map(function () { return {}; }), rank = { SLGT: 1, ENH: 2, MDT: 3, HIGH: 4 };
+  let res = [];
+  try {
+    res = UrlFetchApp.fetchAll([1, 2, 3].map(function (n) { return { url: 'https://www.spc.noaa.gov/products/outlook/day' + n + 'otlk_cat.nolyr.geojson', muteHttpExceptions: true }; }));
+  } catch (err) { errors.push('severe storm outlook (' + short_(String(err)) + ')'); }
+  res.forEach(function (r, n) {
+    try {
+      fetchJson_(r).features.forEach(function (f) {
+        const level = rank[f.properties.LABEL];
+        if (!level) return;
+        const day = ymd_(new Date(f.properties.VALID_ISO)), g = f.geometry;
+        const shapes = g.type === 'Polygon' ? [g.coordinates] : g.coordinates || [];
+        spots.forEach(function (s, i) {
+          const inside = shapes.some(function (p) { return within_(s[3], s[2], p[0]) && !p.slice(1).some(function (hole) { return within_(s[3], s[2], hole); }); });
+          if (inside) out[i][day] = Math.max(out[i][day] || 0, level);
+        });
+      });
+    } catch (err) { errors.push('severe storm outlook, day ' + (n + 1) + ' (' + short_(String(err)) + ')'); }
+  });
+  return out;
+}
+
+function within_(x, y, ring) {
+  let hit = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i], b = ring[j];
+    if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) hit = !hit;
+  }
+  return hit;
+}
+
+// The next rough day. A day that is hard on roofs beats an earlier day that is only rough.
+// { day, level, what, spots, areas: Delaware and Montgomery ZIP codes, worst first }
+function nextStorm_(plan) {
+  const now = wall_(new Date()), from = now.slice(11) < '15:00' ? now.slice(0, 10) : addDays_(now.slice(0, 10), 1);
+  const best = {}, ours = zipList_().filter(function (z) { return z.county === 'Delaware' || z.county === 'Montgomery'; });
+  if (Date.now() - plan.good > 24 * 3600000) return null; // too old to trust
+  unique_(ours.map(function (z) { return z.spot; })).forEach(function (i) { const days = plan.spots[i] || {}; Object.keys(days).forEach(function (d) { if (d >= from) best[d] = Math.max(best[d] || 0, days[d][0]); }); });
+  const days = Object.keys(best).sort();
+  const day = days.filter(function (d) { return best[d] >= EMAIL_LEVEL; })[0] || days[0];
+  if (!day) return null;
+  const spots = plan.spots.map(function (d) { return d[day] || null; });
+  const areas = ours.filter(function (z) { return spots[z.spot]; });
+  const top = areas.map(function (z) { return spots[z.spot]; }).reduce(function (a, v) { return !v ? a : !a ? v : a.map(function (n, i) { return Math.max(n, v[i]); }); }, null);
+  // Same danger? Then the ZIP code with more aging roofs comes first.
+  areas.sort(function (a, b) { return spots[b.spot][0] - spots[a.spot][0] || b.old - a.old; });
+  return { day: day, level: best[day], what: weatherWords_(top), spots: spots, areas: areas };
+}
+
+// [level, gust, ice, rain, snow, severe] -> "gusts to 55 mph and 2 inches of rain"
+function weatherWords_(v) {
+  const out = [], inches = function (n) { const r = n < 1 ? Math.round(n * 10) / 10 : Math.round(n * 2) / 2; return r + (r === 1 ? ' inch' : ' inches'); };
+  if (v[5]) out.push('severe storms possible');
+  if (v[1] >= ROOF_RULES.gust[0]) out.push('gusts to ' + v[1] + ' mph');
+  if (v[2] >= ROOF_RULES.ice[0]) out.push(inches(v[2]) + ' of ice');
+  if (v[4] >= ROOF_RULES.snow[0]) out.push(Math.round(v[4]) + ' inches of snow');
+  if (v[3] >= 1) out.push(inches(v[3]) + ' of rain');
+  return list_(out);
+}
+
+// Open leads to text first. Only people who asked us: never names added from the storm map,
+// since they have not agreed to hear from us. Hottest first.
+function textFirst_(storm, hit) {
+  const now = Date.now(), wall = wall_(new Date());
+  return readLeads_().filter(function (l) {
+    return ['New', 'Called', 'Quoted'].indexOf(l.status) >= 0 && tel_(l.phone) && !forPage_(l).cold && !(l.visit && l.visit >= wall);
+  }).map(function (l) {
+    const z = place_(l.address);
+    const level = hit ? (z && closeTo_(z, hit) ? 2 : 0) : z && storm.spots[z.spot] ? storm.spots[z.spot][0] : 0;
+    const age = (now - l.created) / 86400000, p = l.problem.toLowerCase();
+    const heat = (/coming in|leak|drip|stain|water/.test(p) ? 4 : /missing|loose|tree|branch|storm|hail|wind/.test(p) ? 3 : /old|worn|replace|new roof/.test(p) ? 2 : 0) +
+      (l.status === 'Quoted' ? 3 : 0) + (l.wants ? 2 : 0) + (age < 14 ? 2 : age < 60 ? 1 : 0) + level * 2;
+    return { id: l.id, level: level, town: z ? z.town : '', heat: heat, created: l.created };
+  }).filter(function (x) { return x.level > 0; })
+    .sort(function (a, b) { return b.heat - a.heat || b.created - a.created; });
+}
+
+function closeTo_(z, points) {
+  return points.some(function (p) {
+    const y = (p[0] - z.lat) * 69, x = (p[1] - z.lon) * 53; // miles, near enough this far north
+    return x * x + y * y <= NEAR_MILES * NEAR_MILES;
+  });
+}
+
+// What the app shows on Today, or null.
+function planForPage_() {
+  const plan = planState_(), storm = nextStorm_(plan), s = stormState_();
+  const hit = plan.hit && plan.hit.day >= addDays_(ymd_(new Date()), -4) ? plan.hit : null;
+  const people = subscribers_();
+  const mails = function (column, day) { return people.filter(function (p) { return p[column].slice(0, 10) === day; }).length; };
+  const names = function (list) { return list.slice(0, 12).map(function (x) { return { id: x.id, town: x.town }; }); };
+  return {
+    paused: prop_('STORM_EMAILS') === 'off',
+    before: storm && {
+      day: storm.day, level: storm.level, what: storm.what, emailed: mails('before', storm.day), first: names(textFirst_(storm)),
+      areas: storm.areas.slice(0, 6).map(function (z) { return { zip: z.zip, town: z.town, homes: z.old, level: storm.spots[z.spot][0] }; })
+    },
+    after: hit && s.hit ? { day: hit.day, text: s.hit.text, emailed: mails('after', hit.day), first: names(textFirst_(null, hit.points)) } : null
+  };
+}
+
+// ---------------------------------------------------------------- storm emails
+
+// The Storm Signups tab, one entry per email address. Signing up again after
+// unsubscribing counts as a new yes.
+function subscribers_() {
+  const sheet = tab_(SIGNUP_TAB, ['Signed up', 'Email', 'ZIP code', 'Unsubscribed', 'Before email', 'After email']);
+  const rows = sheet.getDataRange().getValues(), head = rows.shift().map(String), people = {};
+  const at = { when: head.indexOf('Signed up'), email: head.indexOf('Email'), zip: head.indexOf('ZIP code'), stop: head.indexOf('Unsubscribed'), before: head.indexOf('Before email'), after: head.indexOf('After email') };
+  const zone = book_().getSpreadsheetTimeZone();
+  const wall = function (v) { return isDate_(v) ? Utilities.formatDate(v, zone, 'yyyy-MM-dd HH:mm') : text_(v).trim(); };
+  rows.forEach(function (r, i) {
+    const email = text_(r[at.email]).trim().toLowerCase();
+    if (!/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(email)) return;
+    const p = people[email] = people[email] || { email: email, zip: '', signed: 0, stopped: 0, before: '', after: '' };
+    const signed = isDate_(r[at.when]) ? r[at.when].getTime() : Date.parse(text_(r[at.when])) || 0;
+    if (signed >= p.signed) { p.signed = signed; p.row = i + 2; p.zip = (text_(r[at.zip]).match(/\b\d{5}\b/) || [''])[0]; }
+    const stop = !text_(r[at.stop]).trim() ? 0 : isDate_(r[at.stop]) ? Math.max(r[at.stop].getTime(), signed) : Date.now(); // anything typed there counts
+    p.stopped = Math.max(p.stopped, stop);
+    ['before', 'after'].forEach(function (f) { const v = wall(r[at[f]]); if (v > p[f]) p[f] = v; });
+  });
+  return Object.keys(people).map(function (e) { return Object.assign(people[e], { at: at }); });
+}
+function stopCode_(email) { return sha_(prop_('TOKEN') + '|stop|' + email).slice(0, 32); }
+
+// Sends what is due: one email per person before a storm and one after, at most one of each
+// a week, only 8 AM to 7 PM. Whatever does not fit in today's email limit goes out later.
+function stormEmails_() {
+  const now = wall_(new Date()), today = now.slice(0, 10), hour = Number(now.slice(11, 13));
+  if (prop_('STORM_EMAILS') === 'off' || !prop_('APP_URL') || hour < 8 || hour >= 19) return; // no app address yet means no working unsubscribe link
+  const plan = planState_(), storm = nextStorm_(plan);
+  const hit = plan.hit && plan.hit.day >= addDays_(today, -4) && plan.hit.day < today ? plan.hit : null;
+  if (!(storm && storm.level >= EMAIL_LEVEL) && !hit) return;
+  // The cells hold "storm day, then a time stamp" as one date: the day tells which storm it was for.
+  const recent = function (v, day) { return v && v.slice(0, 10) >= addDays_(day, -6); };
+  const todo = withLock_(function () {
+    let room = Math.min(40, MailApp.getRemainingDailyQuota() - KEEP_BACK);
+    const out = [];
+    subscribers_().forEach(function (p) {
+      if (room <= 0 || p.stopped >= p.signed && p.stopped) return;
+      const z = zipList_().filter(function (x) { return x.zip === p.zip; })[0];
+      if (!z) return;
+      let job = null;
+      if (hit && closeTo_(z, hit.points) && !recent(p.after, hit.day)) job = { kind: 'after', day: hit.day, mail: afterMail_(hit, z) };
+      else if (storm && storm.level >= EMAIL_LEVEL && storm.spots[z.spot] && storm.spots[z.spot][0] >= EMAIL_LEVEL && !recent(p.before, storm.day)) {
+        job = { kind: 'before', day: storm.day, mail: beforeMail_(storm, z) };
+      }
+      if (!job) return;
+      job.p = p; job.old = p[job.kind];
+      // Written down first, so a crash can never send it twice.
+      mark_(p, job.kind, job.day + ' ' + now.slice(11));
+      out.push(job); room--;
+    });
+    return out;
+  });
+  let sent = 0;
+  todo.forEach(function (job) {
+    try { sendTo_(job.p.email, job.mail); sent++; } catch (err) {
+      console.error('Storm email failed: ' + err);
+      withLock_(function () { mark_(job.p, job.kind, job.old); });
+    }
+  });
+  if (sent) console.log('Storm emails sent: ' + sent);
+}
+
+function mark_(p, column, value) { book_().getSheetByName(SIGNUP_TAB).getRange(p.row, p.at[column] + 1).setValue(value); }
+
+function stormEmails(k, on) {
+  return guarded_(k, function () { setProp_('STORM_EMAILS', on ? 'on' : 'off'); return { ok: true, paused: !on }; });
+}
+
+// Sends the owners both emails, filled in with a made-up storm, so they can see them.
+function sampleStormEmails(k) {
+  return guarded_(k, function () {
+    const z = place_('19060'), today = ymd_(new Date()), v = [2, 55, 0, 1.5, 0, 0];
+    const both = [beforeMail_({ day: addDays_(today, 2), spots: { [z.spot]: v } }, z), afterMail_({ day: addDays_(today, -1), hail: 0, points: [] }, z)];
+    recipients_().forEach(function (to) { both.forEach(function (m) { sendTo_(to, Object.assign({}, m, { subject: 'SAMPLE: ' + m.subject })); }); });
+    return { ok: true };
+  });
+}
+
+// From the page behind the unsubscribe link. No sign-in: the code in the link is the proof.
+function apiStop_(q) {
+  if (typeof q.s !== 'string' || !/^[0-9a-f]{32}$/.test(q.s)) fail_("That link isn't complete. Reply STOP to the email instead.");
+  return withLock_(function () {
+    const p = subscribers_().filter(function (x) { return stopCode_(x.email) === q.s; })[0];
+    if (!p) fail_("That link isn't working. Reply STOP to the email instead.");
+    if (!(p.stopped && p.stopped >= p.signed)) mark_(p, 'stop', new Date());
+    return { ok: true };
+  });
+}
+
+// ---- the words. Everything in them has to be true: the forecast, the reports and the deadline.
+
+function scene_(v) {
+  if (v[2] >= ROOF_RULES.ice[0]) return ['the ice starts to build. Gutters sag, and branches start to crack.', 'Ice like that finds the gutter, branch or shingle that was already weak.'];
+  if (v[4] >= ROOF_RULES.snow[0]) return ['the snow keeps piling up. Then it starts to melt, and the water has to go somewhere.', 'Heavy snow and the melt after it find the spot that was already weak.'];
+  if (v[5]) return ['the sky goes dark and the wind hits all at once.', 'Storms like that find the one shingle that was already loose.'];
+  if (v[1] >= ROOF_RULES.gust[0]) return ['the wind picks up, and something on the roof starts to flap.', 'Wind like that finds the one shingle that was already loose.'];
+  return ['the rain starts, and it doesn\'t let up.', 'Rain like that finds the one gap that was already there.'];
+}
+
+function beforeMail_(storm, z) {
+  const v = storm.spots[z.spot], day = fullDay_(storm.day), short = day.split(',')[0], words = weatherWords_(v), scene = scene_(v);
+  const soon = storm.day <= addDays_(ymd_(new Date()), 1);
+  return {
+    subject: short + ': ' + words + '. Is your roof ready?', campaign: 'before-' + storm.day,
+    big: 'Picture ' + short + ' night.',
+    text: ['It\'s late, and ' + scene[0] + ' You\'re lying there, listening for a drip.',
+      'Now picture the same night, knowing somebody already checked your roof.',
+      'The National Weather Service forecast for ' + z.town + ' on ' + day + ' has ' + words + '. ' + scene[1]],
+    title: 'Here\'s what you get, free:',
+    list: ['A check of your shingles, flashing, chimney and gutters', 'Photos of anything we find', 'A written price if something needs fixing. If your roof is fine, we\'ll tell you'],
+    ps: 'P.S. The storm is the deadline. ' + (soon ? 'It\'s close, so calling is the fastest way to reach us.' : 'We\'ll get to as many roofs as we can before ' + short + '.') + ' If you\'ve seen a stain, a drip or a shingle in the yard, call today. And please don\'t climb up there yourself.'
+  };
+}
+
+function afterMail_(hit, z) {
+  const day = fullDay_(hit.day), short = day.split(',')[0], hail = hit.hail > 0;
+  return {
+    subject: 'Did ' + short + '\'s ' + (hail ? 'hail' : 'wind') + ' reach your roof?', campaign: 'after-' + hit.day,
+    big: 'Storm damage is quiet at first.',
+    text: ['A ' + (hail ? 'bruised' : 'lifted') + ' shingle can sit up there for weeks without a sound. Then one night it rains hard, and there\'s a stain on the ceiling.',
+      'On ' + day + ', ' + (hail ? 'hail up to ' + hit.hail + (hit.hail === 1 ? ' inch' : ' inches') + ' was' : 'wind damage was') + ' reported near ' + z.town + '. Imagine knowing this week, for sure, that your roof came through fine.'],
+    title: 'Look for these from the ground:',
+    list: hail ? ['Dents in gutters, downspouts or vents', 'Dark spots on the shingles', 'Shingle grit where the downspouts empty']
+      : ['Shingles in the yard, or lifted or missing on the roof', 'Bent metal around the chimney or vents', 'A new stain on a ceiling or in the attic'],
+    ps: 'P.S. The check is free, and you get the photos. Insurance companies set deadlines for reporting storm damage, so it\'s better to know now than in the spring. Please stay off the roof and let us climb it.'
+  };
+}
+
+function fullDay_(ymd) { return new Date(ymd + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }); }
+
+// To one homeowner who signed up. Nobody else ever gets these.
+function sendTo_(email, m) {
+  const id = ((prop_('APP_URL') || '').match(/\/s\/([\w-]+)\/exec$/) || [])[1];
+  const book = SITE + '/check/?utm_source=email&utm_campaign=' + m.campaign, stop = SITE + '/stop/#d=' + id + '&s=' + stopCode_(email);
+  const p = function (t, more) { return '<p style="margin:0 0 16px;font-size:16px;line-height:1.55;' + (more || '') + '">' + esc_(t) + '</p>'; };
+  const button = function (href, label, back, color) { return '<a href="' + href + '" style="display:block;margin:0 0 12px;padding:16px;border:2px solid #f97316;border-radius:6px;background:' + back + ';color:' + color + ';font-size:18px;font-weight:bold;text-align:center;text-decoration:none">' + label + '</a>'; };
+  MailApp.sendEmail({
+    to: email, subject: oneLine_(m.subject).slice(0, 180), name: COMPANY, replyTo: COMPANY_EMAIL,
+    body: [m.big].concat(m.text, m.title, m.list.map(function (x) { return '- ' + x; }).join('\n'), 'Call (610) 656-3960', 'Or pick a day: ' + book, m.ps,
+      COMPANY + ', ' + SITE_ADDRESS + '\nPA Home Improvement Contractor registration PA191413\nYou signed up for storm alerts on our website. Unsubscribe: ' + stop).join('\n\n'),
+    htmlBody: '<div style="background:#ececef;padding:20px 10px"><div style="max-width:560px;margin:0 auto;background:#fff;color:#1c1c20;font-family:Arial,Helvetica,sans-serif">' +
+      '<div style="background:#0a0a0c;padding:20px;border-bottom:4px solid #f97316;text-align:center"><img src="' + SITE + '/tiger-logo.png" width="104" alt="' + esc_(COMPANY) + '" style="border:0;color:#fff;font-size:18px;font-weight:bold"></div>' +
+      '<div style="padding:28px 26px 12px"><h1 style="margin:0 0 14px;font-size:26px;line-height:1.25">' + esc_(m.big) + '</h1>' + m.text.map(function (t) { return p(t); }).join('') + p(m.title, 'font-weight:bold;margin-bottom:8px') +
+      '<ul style="margin:0 0 20px;padding-left:22px;font-size:16px;line-height:1.6">' + m.list.map(function (x) { return '<li>' + esc_(x) + '</li>'; }).join('') + '</ul>' +
+      button('tel:+16106563960', 'Call (610) 656-3960', '#f97316', '#0a0a0c') + button(esc_(book), 'Pick a day for my free check', '#ffffff', '#0a0a0c') + p(m.ps, 'margin-top:20px') + '</div>' +
+      '<div style="padding:18px 26px;background:#f6f6f8;font-size:12px;line-height:1.6;color:#55555e">' + esc_(COMPANY) + ', ' + SITE_ADDRESS + '<br>PA Home Improvement Contractor registration PA191413<br>' +
+      'You get this because you signed up for storm alerts on our website. <a href="' + esc_(stop) + '" style="color:#55555e">Unsubscribe</a></div></div></div>'
+  });
 }
 
 // ---------------------------------------------------------------- the CRM tab
@@ -1268,7 +1792,7 @@ function forPage_(l) {
   return {
     id: l.id, created: isDate_(l.created) ? l.created.getTime() : l.created, name: l.name, phone: l.phone, tel: tel_(l.phone), email: l.email,
     address: l.address, problem: l.problem, best: l.best, source: l.source, status: l.status, followUp: l.followUp, visit: l.visit,
-    amount: l.amount, wants: l.wants, notes: notes_(l.notes)
+    amount: l.amount, wants: l.wants, cold: l.key.indexOf('ss:') === 0 || /^stormstrike/i.test(l.source), notes: notes_(l.notes)
   };
 }
 

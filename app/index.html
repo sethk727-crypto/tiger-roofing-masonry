@@ -61,6 +61,7 @@ header p { color: var(--soft); }
 .storm.on { background: var(--orange); border-color: var(--orange); color: #0a0a0c; }
 .storm.on small { color: #0a0a0c; }
 .storm.off { border-color: var(--bad); }
+.where { margin: .75rem 0 0; }
 .storm em { font-style: normal; font-weight: 700; text-decoration: underline; text-underline-offset: .2em; padding: .5rem 0; }
 
 .list { display: grid; gap: .6rem; list-style: none; }
@@ -506,7 +507,7 @@ function drawToday() {
     el('div', { cls: 'tiles' },
       el('button', { type: 'button', cls: 'tile' + (calls ? ' hot' : ''), on: jump(callsAt) }, el('b', { text: calls }), el('span', { text: 'to call' })),
       el('button', { type: 'button', cls: 'tile', on: jump(visitsAt) }, el('b', { text: v1.length }), el('span', { text: v1.length === 1 ? 'visit today' : 'visits today' }), next ? el('span', { cls: 'soft', text: 'Next at ' + clock(next.visit) }) : null)),
-    stormLine(), alertCard(), callsAt, visitsAt,
+    stormLine(), stormPlan(), alertCard(), callsAt, visitsAt,
     data.signups ? el('p', { cls: 'foot', text: many(data.signups, 'person').replace('persons', 'people') + ' signed up for storm alerts' }) : null
   ].filter(Boolean);
 }
@@ -524,11 +525,31 @@ function stormLine() {
     title = s.hit.text; cls = ' on'; sub = 'Storm hit ' + lower(dayName(s.hit.day));
   } else if (old) {
     title = "Storm check isn't working"; cls = ' off'; sub = '';
+  } else if (data.plan && data.plan.before) {
+    var b = data.plan.before; title = (b.level > 1 ? 'Storm coming ' : 'Rough weather ') + lower(dayName(b.day)); cls = b.level > 1 ? ' on' : ''; sub = b.what.charAt(0).toUpperCase() + b.what.slice(1);
   } else { title = 'No storms'; sub = 'Checked ' + checked; }
   if (old) sub = (sub ? sub + '. ' : '') + (checked ? 'Last good check: ' + checked : 'No good check yet');
   var a = link(STORM_MAP, 'storm' + cls);
   a.append(icon('storm'), el('div', {}, el('b', { text: title }), el('small', { text: sub })), el('em', { text: 'Map' }));
   return a;
+}
+
+// Where it will be hardest on roofs, and who to text about it.
+function stormPlan() {
+  var p = data.plan, box = el('div');
+  if (!p || !(p.before || p.after)) return null;
+  [[p.after, 'text the people it hit'], [p.before, 'text these people first']].forEach(function (x) {
+    var s = x[0]; if (!s) return;
+    var people = s.first.map(function (f) { return find(f.id); }).filter(Boolean);
+    if (s === p.before) box.append(el('p', { cls: 'where' }, el('b', { text: 'Hardest on roofs: ' }), s.areas.map(function (a) { return a.town + ' ' + a.zip; }).join(', ')));
+    if (people.length) box.append(el('h2', { text: s === p.before ? 'Before the storm, text these people' : 'After the storm, text these people' }), cards(s === p.before ? 'before' : 'after', people, function (l) {
+      var c = callCard(l, [l.status === 'New' ? 'Not called yet' : l.status, ''], [l.problem, (s.first.filter(function (f) { return f.id === l.id; })[0] || {}).town]);
+      var go = c.querySelector('.go'); if (go) go.replaceWith(textLink(l, nextText(l), 'go', 'Text'));
+      return c;
+    }));
+    if (s.emailed) box.append(el('p', { cls: 'fine', text: 'Storm email sent to ' + many(s.emailed, 'person').replace('persons', 'people') + '.' }));
+  });
+  return box;
 }
 
 function cards(name, leads, make) {
@@ -557,7 +578,48 @@ function visitText(l, remind) {
   return hello(l) + (remind && n <= 1 ? "Just a reminder that I'm coming to look at your roof " + (n === 1 ? 'tomorrow' : 'today') + ' at ' + at + '.' : "You're set for a free roof inspection " + shortDay(l.visit) + ' at ' + at + '.') + ' Reply here if you need to change it.';
 }
 // "?&body=" is the form that both iPhone and Android Messages understand.
-function textLink(l, words, cls) { var a = link('sms:' + l.tel + '?&body=' + encodeURIComponent(words), cls || 'btn', 'Text ' + l.name + ' about the visit'); a.append(icon('text'), 'Text them'); return a; }
+function textLink(l, words, cls, label, about) {
+  var a = link('sms:' + l.tel + (words ? '?&body=' + encodeURIComponent(words) : ''), cls || 'btn', 'Text ' + l.name + (about || ''));
+  a.append(icon('text'), el('span', { text: label || 'Text them' }));
+  a.addEventListener('click', function () { startCall(l, 'text'); });
+  return a;
+}
+// Up to two free times, asked as a question: "Is Monday at 10 or Tuesday at 2 better?"
+// Before a storm, only days ahead of it, Saturdays too. Never a holiday.
+function offer(before) {
+  var free = [];
+  for (var d = 1; d < 30 && free.length < 2; d++) {
+    var day = addDays(today(), d), n = new Date(asUtc(day)).getUTCDay();
+    if (before && day >= before) break;
+    if (n === 0 || (n === 6 && !before) || /-(01-01|07-04|12-25)$/.test(day)) continue;
+    var open = [['10:00', '10'], ['14:00', '2']].filter(function (t) { return !near(day + ' ' + t[0], ''); });
+    if (!open.length) continue;
+    var pick = free.length && open.length > 1 ? open[1] : open[0];
+    free.push({ day: (d < 7 ? weekday(day) : shortDay(day)) + ' at ', t: pick[1], other: open.length > 1 ? open[1][1] : '' });
+  }
+  if (!free.length) return 'What day works for you?';
+  var a = free[0], b = free[1];
+  if (b) return 'Is ' + a.day + a.t + ' or ' + b.day + b.t + ' better?';
+  return a.other ? 'Is ' + a.day + a.t + ' or ' + a.other + ' better?' : 'Does ' + a.day + a.t + ' work?';
+}
+function texted(l) { return l.notes.some(function (n) { return n.text === 'Texted them'; }); }
+var PICK = ' Or pick a time here: https://www.tigerroofingmasonry.co/check/';
+// The right words for where this person is. Tom can change them before sending.
+function nextText(l) {
+  var p = data.plan || {}, has = function (x) { return x && x.first.some(function (f) { return f.id === l.id; }); }, a = asks(l), t;
+  if (l.visit && l.visit >= wall(now())) return visitText(l, true);
+  if (l.cold) return ''; // they never asked us, so nothing is written for them
+  if (a && a.ahead) return hello(l) + 'You asked for a visit ' + weekday(l.wants) + ' between ' + hourText(l.wants) + ' and ' + hourText(addMinutes(l.wants, 120)) + '. Does that still work?';
+  if (has(p.before)) {
+    return hello(l) + 'You asked us about your roof, and ' + weekday(p.before.day) + ' looks rough: ' + p.before.what + '. ' + (p.before.day > addDays(today(), 1) ? "I'd like to look at it before then, for free. " + offer(p.before.day) : "Want me to come look at it, for free? Text me back and I'll get you on the list.");
+  }
+  if (has(p.after)) return hello(l) + "Did " + weekday(p.after.day) + "'s storm do anything to your roof? I can come check it for free and send you photos. " + offer();
+  if (l.status === 'Quoted') return hello(l) + "Did you get a chance to look at the price I gave you? If you have questions, just ask. If you're ready, tell me what day works and I'll put you on the calendar.";
+  if (l.status === 'Won') return hello(l) + "Thanks again for trusting us with your roof. Is everything holding up well? If a neighbor needs a roofer, I'd be glad if you passed along my number.";
+  t = offer();
+  if (texted(l)) return hello(l) + 'I still have time to look at that roof for you, and it\'s free. ' + t + ' If it\'s already taken care of, just let me know.';
+  return hello(l) + 'You asked us about your roof. Picture having it checked and off your mind this week. I can look at it for free. ' + t + PICK;
+}
 
 function near(at, id) { // another booked visit within an hour of this one
   return real().filter(function (l) { return l.id !== id && l.visit && l.status !== 'Lost' && Math.abs(asUtc(l.visit) - asUtc(at)) <= 3600000; })[0];
@@ -565,12 +627,9 @@ function near(at, id) { // another booked visit within an hour of this one
 function toSay(l) {
   var a = asks(l), start = "Hi, this is Tom with Tiger Roofing & Masonry. ";
   if (a && a.ahead) return start + 'You asked for a visit ' + weekday(l.wants) + ' between ' + hourText(l.wants) + ' and ' + hourText(addMinutes(l.wants, 120)) + '. Does that still work?';
-  var free = [], want = [['10:00', '10'], ['14:00', '2']];
-  for (var d = 1; d < 30 && free.length < 2; d++) {
-    var day = addDays(today(), d), n = new Date(asUtc(day)).getUTCDay(), w = want[free.length];
-    if (n > 0 && n < 6 && !near(day + ' ' + w[0], '')) free.push((d < 7 ? weekday(day) : shortDay(day)) + ' at ' + w[1]);
-  }
-  return start + 'You asked us about your roof. I can come look at it for free.' + (free.length === 2 ? ' Is ' + free[0] + ' or ' + free[1] + ' better?' : ' What day works for you?');
+  var t = offer();
+  if (l.cold) return start + "We're checking roofs near you after the storm. I can look at yours for free and show you photos." + ' ' + t;
+  return start + 'You asked us about your roof. I can come look at it for free.' + ' ' + t;
 }
 
 function visitCard(l) {
@@ -578,7 +637,7 @@ function visitCard(l) {
     el('strong', { text: clock(l.visit) }), el('span', { cls: 'when clip', text: l.name }), el('span', { cls: 'soft clip', text: where }));
   var a = null;
   if (l.address) { a = link(mapUrl(l), 'go map', 'Directions to ' + l.name); a.append(icon('map'), el('span', { text: 'Map' })); }
-  return el('li', { cls: 'card' }, open, a, l.tel && l.visit >= wall(now()) ? el('div', { cls: 'wide' }, textLink(l, visitText(l, true))) : null);
+  return el('li', { cls: 'card' }, open, a, l.tel && l.visit >= wall(now()) ? el('div', { cls: 'wide' }, textLink(l, visitText(l, true), '', '', ' about the visit')) : null);
 }
 function mapUrl(l) { return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(l.address); }
 function callLink(l, cls, text) {
@@ -591,8 +650,8 @@ function callLink(l, cls, text) {
 // ---- after a call. The phone may reload the page during a long call, so the
 // open question is kept on this phone, not only in memory.
 var calling = null;
-function startCall(l) {
-  calling = { id: l.id, at: Date.now() };
+function startCall(l, kind) {
+  calling = { id: l.id, at: Date.now(), kind: kind || 'call' };
   try { localStorage.setItem('calling', JSON.stringify(calling)); } catch (e) { /* memory is enough most of the time */ }
   setTimeout(askAboutCall, 3500); // for phones that keep the page on screen during a call
 }
@@ -603,6 +662,9 @@ function askAboutCall() {
   var l = find(calling.id);
   if (!l || Date.now() - calling.at > 4 * 3600000) return endCall();
   var err = errBox();
+  if (calling.kind === 'text') return openSheet('Did you send the text?', l.name + ', ' + l.phone, [el('div', { cls: 'stack' },
+    el('button', { type: 'button', cls: 'btn main', text: 'Yes, sent', on: function (e) { save(e.currentTarget, err, 'callResult', [l.id, 'texted'], function () { endCall(); sheet.close(); draw(); toast(l.visit && l.visit >= wall(now()) ? 'Saved' : "Saved. If they don't reply, they're on tomorrow's list."); }); } }),
+    err, el('button', { type: 'button', cls: 'btn quiet', text: 'No', on: function () { endCall(); sheet.close(); } }))]);
   function result(what, after) { return function (e) { save(e.currentTarget, err, 'callResult', [l.id, what], function (r) { endCall(); sheet.close(); after(r.lead); }); }; }
   openSheet('Did you reach them?', l.name + ', ' + l.phone, [el('div', { cls: 'stack' },
     el('button', { type: 'button', cls: 'btn main', text: 'Reached', on: result('reached', function (x) {
@@ -665,7 +727,7 @@ function drawLead() {
 
   var call = l.tel ? callLink(l, 'btn main call', 'Call ' + l.phone) : el('button', { type: 'button', cls: 'btn call', text: 'Add a phone number', on: function () { editSheet(l); } });
   var text = null, map;
-  if (l.tel) { text = link('sms:' + l.tel, 'btn', 'Text ' + l.name); text.append(icon('text'), 'Text'); }
+  if (l.tel) text = textLink(l, nextText(l), 'btn', 'Text');
   if (l.address) { map = link(mapUrl(l), 'btn', 'Directions to ' + l.address); map.append(icon('map'), 'Directions'); }
   else map = el('button', { type: 'button', cls: 'btn', on: function () { editSheet(l, 'address'); } }, icon('map'), 'Add address');
 
@@ -680,7 +742,7 @@ function drawLead() {
   var plans = [];
   if (l.visit) plans.push(el('div', { cls: 'plan' }, el('div', {}, el('b', { text: (ahead ? 'Visit ' : 'Visited ') + lower(dayName(l.visit)) + ', ' + clock(l.visit) }), l.address ? el('p', { cls: 'soft', text: l.address }) : null),
     ahead ? el('button', { type: 'button', text: 'Change', on: function () { visitSheet(l); } }) : null));
-  if (ahead && l.tel) plans.push(el('div', { cls: 'after' }, textLink(l, visitText(l, true))));
+  if (ahead && l.tel) plans.push(el('div', { cls: 'after' }, textLink(l, visitText(l, true), '', '', ' about the visit')));
   if (l.followUp) plans.push(el('div', { cls: 'plan' }, el('div', {}, el('b', { text: 'Follow up' }), el('p', { cls: 'soft', text: dueText(l.followUp) })),
     el('button', { type: 'button', text: 'Done', 'aria-label': 'Clear this follow-up', on: function (e) { save(e.currentTarget, planErr, 'remind', [l.id, ''], function () { draw(); toast('Reminder cleared'); }); } })));
 
@@ -709,7 +771,8 @@ function drawLead() {
 
   var ask = asks(l), openEnded = l.tel && !l.visit && l.status !== 'Won' && l.status !== 'Lost';
   if (ask) top.push(el('p', { cls: 'sub asks' + (ask.ahead ? '' : ' past'), text: ask.text }));
-  return top.concat([call, ask && ask.ahead ? confirmBtn(l) : null, el('div', { cls: (text ? 'pair' : '') + (ask && ask.ahead ? ' gap' : '') }, text, map),
+  var replied = l.tel && texted(l) && !ahead && l.status !== 'Won' && l.status !== 'Lost' ? el('button', { type: 'button', cls: 'btn gap', on: function () { repliedSheet(l); } }, icon('text'), 'They texted back') : null;
+  return top.concat([call, ask && ask.ahead ? confirmBtn(l) : null, el('div', { cls: (text ? 'pair' : '') + (ask && ask.ahead ? ' gap' : '') }, text, map), replied,
     openEnded ? el('details', { cls: 'gap' }, el('summary', {}, icon('plus'), 'What to say'), el('p', { cls: 'say', text: toSay(l) })) : null, facts.firstChild ? facts : null, el('h2', { text: "What's next" })], plans, [planErr,
     el('div', { cls: ahead ? '' : 'pair' }, el('button', { type: 'button', cls: 'btn', on: function () { remindSheet(l); } }, icon('bell'), 'Remind me'),
       ahead ? null : el('button', { type: 'button', cls: 'btn', on: function () { visitSheet(l); } }, icon('cal'), 'Book visit')),
@@ -720,6 +783,17 @@ function drawLead() {
       save(e.currentTarget, noteErr, 'addNote', [l.id, note.value], function () { delete noteDrafts[l.id]; draw(); toast('Note saved'); });
     } }), l.notes.length ? notes : null, more,
     el('button', { type: 'button', cls: 'btn quiet gap', text: 'Not a real lead', on: function () { junkSheet(l); } })]).filter(Boolean);
+}
+
+// The app can't read the phone's own texts, so one tap says what came back.
+function repliedSheet(l) {
+  var err = errBox();
+  function then(after) { return function (e) { save(e.currentTarget, err, 'callResult', [l.id, 'replied'], function (r) { sheet.close(); draw(); after(r.lead); }); }; }
+  openSheet('What did they say?', l.name + ', ' + l.phone, [el('div', { cls: 'stack' },
+    el('button', { type: 'button', cls: 'btn main', text: 'Yes, book the visit', on: then(function (x) { visitSheet(x); }) }),
+    el('button', { type: 'button', cls: 'btn', text: 'Something else', on: then(function () { var n = document.getElementById('note'); if (n) n.focus(); toast('Write down what they said'); }) }),
+    el('button', { type: 'button', cls: 'btn', text: 'Not interested', on: function (e) { save(e.currentTarget, err, 'setStatus', [l.id, 'Lost'], function () { sheet.close(); draw(); toast('Marked Lost'); }); } }),
+    err), closeBtn()]);
 }
 
 // ---- sheets that slide up from the bottom
@@ -782,7 +856,7 @@ function visitSheet(l, confirming) {
 function bookedSheet(l, moved) {
   var words = visitText(l, false), when = dayName(l.visit) + ', ' + clock(l.visit) + ". It's on the calendar.";
   if (!l.tel) { sheet.close(); return toast('Visit ' + (moved ? 'moved to ' : 'booked for ') + lower(when)); }
-  openSheet(moved ? 'Visit moved' : 'Visit booked', when, [el('p', { cls: 'say', text: words }), textLink(l, words, 'btn main'), el('p', { cls: 'fine', text: 'This opens your texts with the words filled in. You press send.' }), closeBtn('Done')]);
+  openSheet(moved ? 'Visit moved' : 'Visit booked', when, [el('p', { cls: 'say', text: words }), textLink(l, words, 'btn main', '', ' about the visit'), el('p', { cls: 'fine', text: 'This opens your texts with the words filled in. You press send.' }), closeBtn('Done')]);
 }
 
 function dollars(n) { return '$' + n.toFixed(n % 1 ? 2 : 0).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
@@ -961,7 +1035,21 @@ function alertsCorner() {
     } });
     box.append(err, b);
   }
-  return [box];
+  return [box, stormEmailBox()];
+}
+function stormEmailBox() {
+  if (!data.plan) return null;
+  var off = data.plan.paused, err = errBox();
+  var sample = el('button', { type: 'button', cls: 'btn gap', text: 'Email me a sample', on: function () {
+    sample.disabled = true; sample.textContent = 'Sending...'; err.textContent = '';
+    call('sampleStormEmails', []).then(function (r) { if (r.ok) toast('Sent. Check your email.'); else err.textContent = r.error; }, function () { err.textContent = "That didn't send. Check your signal, then try again."; })
+      .then(function () { sample.disabled = false; sample.textContent = 'Email me a sample'; });
+  } });
+  var flip = el('button', { type: 'button', cls: 'btn gap', text: off ? 'Turn storm emails on' : 'Turn storm emails off', on: function () {
+    flip.disabled = true; err.textContent = '';
+    call('stormEmails', [off]).then(function (r) { if (!r.ok) throw r; data.plan.paused = r.paused; draw(); toast(r.paused ? 'Storm emails are off' : 'Storm emails are on'); }).catch(function (e) { flip.disabled = false; err.textContent = (e && e.error) || "That didn't save. Try again."; });
+  } });
+  return el('section', { cls: 'quietly' }, el('b', { text: 'Storm emails' }), el('p', { cls: 'soft', text: off ? 'Off. Nobody gets an email when a storm is coming.' : 'On. People who signed up on the website get one email before a storm and one after.' }), err, el('div', { cls: 'pair' }, sample, flip));
 }
 
 // ---- start

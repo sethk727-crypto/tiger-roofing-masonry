@@ -299,7 +299,7 @@ test('a wild storm day fits in the 9 KB a property can hold', () => {
 test('every public function refuses a stranger', () => {
   const w = ready(); const l = add(w), snap = () => JSON.stringify([w.sheets.map((s) => s.rows), w.mails.length, w.events.length, w.triggers.length, w.props]);
   w.form(formRow(LEAK, '', NOW, w)); const before = snap(), pub = w.names.filter((x) => !x.endsWith('_'));
-  eq(pub.sort(), ['addLead', 'addNote', 'bookVisit', 'callResult', 'cancelVisit', 'doGet', 'eveningEmail', 'getData', 'hourlyCheck', 'morningEmail', 'onNewFormLead', 'remind', 'sendAlerts', 'doPost', 'report', 'pushKey', 'pushSubscribe', 'pushTest', 'pushLatest', 'setStatus', 'setup', 'updateLead'].sort());
+  eq(pub.sort(), ['addLead', 'addNote', 'bookVisit', 'callResult', 'cancelVisit', 'doGet', 'eveningEmail', 'getData', 'hourlyCheck', 'morningEmail', 'onNewFormLead', 'remind', 'sendAlerts', 'doPost', 'report', 'pushKey', 'pushSubscribe', 'pushTest', 'pushLatest', 'setStatus', 'setup', 'updateLead', 'stormEmails', 'sampleStormEmails'].sort());
   for (const fn of pub.filter((x) => x !== 'doGet' && x !== 'doPost')) for (const k of [undefined, null, '', 'x', w.k.slice(1), w.k + ' ', [w.k], { triggerUid: '1' }, {}, true]) {
     let out; try { out = w.gs[fn](k, req(), l.id, 'Lost'); } catch (e) { out = { threw: e.message }; }
     assert(out === undefined || out.threw || (out.ok === false && out.error === 'bad link'), fn + ' ' + JSON.stringify(out)); eq(snap(), before, fn);
@@ -458,6 +458,77 @@ test('daylight saving: visits and reminders keep their wall-clock time', () => {
   const f = ready('2027-11-06T16:00:00Z'), m = add(f); f.call('bookVisit', req(), m.id, { date: '2027-11-08', time: '09:00' }); eq(new Date(f.events[0].start).toISOString(), '2027-11-08T14:00:00.000Z'); eq(f.call('remind', req(), m.id, 'tomorrow').lead.followUp, '2027-11-07 08:00');
   f.now = Date.parse('2027-11-07T05:30:00Z'); const early = add(f); f.now = Date.parse('2027-11-07T06:30:00Z'); const late = add(f); eq(late.created - early.created, 3600000, 'the repeated 1:30 AM hour still counts as an hour of waiting');
 });
+// ---------------------------------------------------------------- the form again, and texts
+test('the same phone number filling out the form again updates one lead and rings again', () => {
+  const w = ready(), fill = (o, when) => { w.form(formRow(Object.assign({}, LEAK, o), '', when || new w.Date(w.now).toISOString(), w)); w.fire('onNewFormLead'); };
+  fill({}); eq([w.leads().length, w.mails.length], [1, 1]); const id = w.leads()[0].id; w.call('callResult', req(), id, 'no answer');
+  w.now += 3600000; fill({ 'Phone Number': '(610) 555 0101', 'ZIP Code': '12 Oak St, Media', visit: 'Tue, Jan 5, 2027, 10 AM to 12 PM' });
+  const l = w.lead(id); eq([w.leads().length, l.wants, l.status, l.address], [1, '2027-01-05 10:00', 'Called', 'Media 19063']); assert(l.notes.some((n) => /again.*Asks for Tue, Jan 5.*12 Oak St/.test(n.text)), JSON.stringify(l.notes));
+  eq(w.mails.length, 2); eq(w.mails[1].subject, 'Back again: Dana Fields (610) 555-0101'); assert(w.mails[1].body.includes('Wants a visit Tue, Jan 5')); eq(l.followUp.slice(0, 10), '2026-12-30');
+  w.fire('hourlyCheck'); eq(w.mails.length, 2, 'only once');
+  fill({ visit: 'Tue, Jan 5, 2027, 10 AM to 12 PM' }); eq(w.leads().length, 1);
+  w.call('bookVisit', req(), id, { date: '2027-01-05', time: '10:00' }); fill({ visit: 'Wed, Jan 6, 2027, 8 AM to 10 AM' }); eq([w.lead(id).visit, w.lead(id).wants, w.lead(id).status], ['2027-01-05 10:00', '2027-01-05 10:00', 'Visit booked'], 'a booked visit is never moved by the form');
+  w.call('setStatus', req(), id, 'Won'); w.now += 86400000; fill({}); eq(w.leads().length, 2, 'a finished job starts a new lead');
+});
+test('a double tap on the form makes one lead and one alert; two people stay two', () => {
+  const w = ready(); w.form(formRow(LEAK, '', '2026-12-30T14:59:00Z', w)); w.form(formRow(LEAK, '', '2026-12-30T14:59:03Z', w)); w.form(formRow(Object.assign({}, LEAK, { 'Client Full Name': 'Two', 'Phone Number': '6105550999' }), '', '2026-12-30T14:59:05Z', w)); w.fire('onNewFormLead');
+  eq(w.leads().length, 2); eq(w.mails.length, 2); w.now += 5000; w.form(formRow(LEAK, '', '2026-12-30T15:00:04Z', w)); w.fire('onNewFormLead'); eq([w.leads().length, w.mails.length], [2, 2]);
+});
+test('texted: off the not-called list, back tomorrow if quiet; a reply clears it', () => {
+  const w = ready(), l = add(w); w.call('callResult', req(), l.id, 'texted'); let x = w.lead(l.id); eq([x.status, x.followUp, x.notes[0].text], ['Called', '2026-12-31 08:00', 'Texted them']);
+  w.now += 86400000; w.call('callResult', req(), l.id, 'replied'); x = w.lead(l.id); eq([x.followUp, x.notes.some((n) => n.text === 'They texted back')], ['', true]);
+  w.call('remind', req(), l.id, '2027-01-09'); w.call('callResult', req(), l.id, 'texted'); eq(w.lead(l.id).followUp, '2027-01-09 08:00', 'a later reminder is kept'); assert(!w.call('callResult', req(), l.id, 'nope').ok);
+});
+// ---------------------------------------------------------------- storm planner
+const signup = (w, email, zip, when) => w.form(formRow({ 'Email Address': email, 'ZIP Code': zip, 'Lead Source': 'Storm Alert Signup' }, '', when || '2026-12-29T15:00:00Z', w));
+const blow = (w, mph, day, where) => { w.sky = (x, y) => ({ windGust: { values: [{ validTime: '2026-12-30T05:00:00+00:00/P6D', value: 30 }].concat(!where || where(x, y) ? [{ validTime: day + 'T20:00:00+00:00/PT3H', value: mph * 1.609344 }] : []) } }); };
+const south = (x, y) => y <= 75; // around Garnet Valley and Media, not Collegeville
+const letters = (w) => w.mails.filter((m) => m.replyTo);
+test('storm coming: the right people get one email, open leads there are listed, owners hear once', () => {
+  const w = ready(); w.noMailInLock = true; phoneOn(w); signup(w, 'near@example.com', '19060'); signup(w, 'far@example.com', '19426'); signup(w, 'away@example.com', '90210'); w.fire('onNewFormLead');
+  const wet = add(w, { name: 'Wet Ceiling', phone: '6105550201', address: '9 Test Rd, Garnet Valley', problem: 'Water is coming in now' }), old = add(w, { name: 'Old Roof', phone: '6105550202', address: 'Glen Mills, PA', problem: 'Old roof' }), dry = add(w, { name: 'Dry Side', phone: '6105550203', address: 'Collegeville 19426' });
+  w.post({ k: w.k, api: 'add', ref: 'map-0009x', lead: { name: 'Map Name', phone: '6105550204', address: '4 Test Rd, Garnet Valley', problem: 'Hail' } }); w.fire('hourlyCheck'); w.mails.length = 0; w.pushes.length = 0; w.now += 3 * 3600000;
+  blow(w, 55, '2027-01-01', south); w.fire('hourlyCheck'); const own = w.mails.filter((m) => !m.replyTo), out = letters(w);
+  eq(own.map((m) => m.subject), ['Storm coming Fri, Jan 1: gusts to 55 mph']); assert(/Hardest on roofs: Glen Mills, Garnet Valley/.test(own[0].body) && /2 people already asked/.test(own[0].body), own[0].body); eq(w.pushes.length, 1);
+  eq(out.map((m) => m.to), ['near@example.com']); for (const s of ['forecast for Garnet Valley on Friday, January 1 has gusts to 55 mph', '(610) 656-3960', '/check/?utm_source=email&utm_campaign=before-2027-01-01', '3512 West Chester Pike', 'PA191413', '/stop/#d=AKfake&s=']) assert(out[0].body.includes(s), s + '\n' + out[0].body);
+  eq(out[0].subject, 'Friday: gusts to 55 mph. Is your roof ready?'); assert(!/undefined|NaN|null|\[object/.test(out[0].body + out[0].htmlBody)); assert(!out[0].body.includes(w.k) && !out[0].htmlBody.includes(w.k), 'the private link never leaves');
+  const p = w.call('getData').plan.before; eq([p.day, p.level, p.emailed, p.first.map((f) => f.id)], ['2027-01-01', 2, 1, [wet.id, old.id]]); eq(p.areas[0].town, 'Glen Mills'); assert(!p.areas.some((a) => a.town === 'Collegeville'));
+  for (let i = 0; i < 8; i++) { w.now += 3600000; w.fire('hourlyCheck'); } eq([letters(w).length, w.mails.length], [1, 2], 'nothing repeats'); assert(dry);
+});
+test('storm emails: night, off switch, no app address, a failed send, and the day limit', () => {
+  const go = (f) => { const w = ready(); signup(w, 'near@example.com', '19060'); w.fire('onNewFormLead'); blow(w, 55, '2027-01-01'); w.now += 3 * 3600000; f(w); w.fire('hourlyCheck'); return letters(w).length; };
+  eq(go((w) => { w.now = Date.parse('2026-12-31T01:30:00Z'); }), 0); eq(go((w) => { eq(w.call('stormEmails', false).paused, true); }), 0); eq(go((w) => { delete w.props.APP_URL; }), 0); eq(go((w) => { w.quota = 26; }), 0, 'lead alerts come first'); eq(go(() => {}), 1);
+  const w = ready(); signup(w, 'near@example.com', '19060'); w.fire('onNewFormLead'); blow(w, 55, '2027-01-01'); w.now += 3 * 3600000; w.mailDown = true; w.fire('hourlyCheck'); eq(w.call('getData').plan.before.emailed, 0); w.mailDown = false; w.now += 3600000; w.fire('hourlyCheck'); eq(letters(w).length, 1);
+  w.now += 2 * 86400000; blow(w, 60, '2027-01-04'); w.fire('hourlyCheck'); eq(letters(w).length, 1, 'at most one a week'); w.now = Date.parse('2027-01-10T15:00:00Z'); w.sky = () => ({ windGust: { values: [{ validTime: '2027-01-11T20:00:00+00:00/PT3H', value: 100 }] } }); w.fire('hourlyCheck'); eq(letters(w).length, 2);
+});
+test('unsubscribe: needs only the code, works at once, and a new signup is a new yes', () => {
+  const w = ready(); signup(w, 'NEAR@example.com', '19060'); signup(w, 'near@example.com', '19060', '2026-12-29T16:00:00Z'); w.fire('onNewFormLead'); blow(w, 55, '2027-01-01'); w.now += 3 * 3600000; w.fire('hourlyCheck'); eq(letters(w).length, 1, 'signed up twice, one email');
+  const s = /&s=([0-9a-f]{32})/.exec(letters(w)[0].body)[1]; for (const x of [undefined, '', 'x', '0'.repeat(32), [s], s + '0']) eq(w.post({ api: 'stop', s: x }).ok, false); eq(w.post({ api: 'stop', s }), { ok: true }); eq(w.post({ api: 'stop', s }), { ok: true });
+  w.now = Date.parse('2027-01-10T15:00:00Z'); w.sky = () => ({ windGust: { values: [{ validTime: '2027-01-11T20:00:00+00:00/PT3H', value: 100 }] } }); w.fire('hourlyCheck'); eq(letters(w).length, 1);
+  signup(w, 'near@example.com', '19060', '2027-01-10T15:30:00Z'); w.now += 3600000; w.fire('onNewFormLead'); w.fire('hourlyCheck'); eq(letters(w).length, 2);
+});
+test('anything typed in the Unsubscribed column stops the emails', () => {
+  for (const v of ['x', '1', 1, 0, 'yes', '2026-12-29', new Date('2026-12-29T05:00:00Z')]) { const w = ready(); signup(w, 'near@example.com', '19060'); w.fire('onNewFormLead'); const t = w.sheet('Storm Signups'); t.getRange(2, t.rows[0].indexOf('Unsubscribed') + 1).setValue(v); blow(w, 55, '2027-01-01'); w.now += 3 * 3600000; w.fire('hourlyCheck'); eq(letters(w).length, 0, String(v)); }
+});
+test('after a storm: people within 6 miles of a report, the next day, and leads there to text', () => {
+  const w = ready(); signup(w, 'near@example.com', '19063'); signup(w, 'far@example.com', '19426'); w.fire('onNewFormLead'); const l = add(w, { name: 'By Media', phone: '6105550210', address: '3 Test St, Media', problem: 'Leak' }); add(w, { name: 'Not By', phone: '6105550211', address: 'Collegeville' });
+  w.reports = [Object.assign(report('HAIL', 1.5, 'Media', 'Delaware', '2026-12-30T14:30Z'), { lat: 39.92, lon: -75.39 })]; w.fire('hourlyCheck'); eq(letters(w).length, 0, 'not the same day'); eq(w.call('getData').plan.after.first.map((f) => f.id), [l.id]);
+  w.now += 86400000; w.fire('hourlyCheck'); w.fire('hourlyCheck'); eq(letters(w).map((m) => [m.to, m.subject]), [['near@example.com', "Did Wednesday's hail reach your roof?"]]); assert(letters(w)[0].body.includes('hail up to 1.5 inches was reported near Media')); assert(letters(w)[0].body.includes('utm_campaign=after-2026-12-30'));
+});
+test('forecast sources down: says so, keeps the last good word for a day, then drops it', () => {
+  const w = ready(); blow(w, 55, '2027-01-02'); w.now += 3 * 3600000; w.fire('hourlyCheck'); assert(w.call('getData').plan.before); w.weatherDown = true; w.now += 4 * 3600000; w.fire('hourlyCheck'); assert(w.call('getData').plan.before); w.now += 25 * 3600000; w.fire('hourlyCheck'); eq(w.call('getData').plan.before, null);
+  w.weatherDown = false; w.now += 3600000; w.badSquares = ['42,74']; w.fire('hourlyCheck'); assert(w.call('getData').plan.before, 'one square missing is fine'); w.badSquares = []; w.now += 3600000; w.fire('hourlyCheck'); const n = w.gridCalls; w.now += 3600000; w.fire('hourlyCheck'); eq(w.gridCalls, n, 'a good forecast is kept 3 hours'); assert(w.props.PLAN.length < 9000);
+});
+test('levels, amounts by day, and the severe storm outlook', () => {
+  const g = ready().gs; eq([[44, 0, 0, 0, 0], [45, 0, 0, 0, 0], [50, 0, 0, 0, 0], [60, 0, 0, 0, 0], [45, 0, 1, 0, 0], [0, 0.25, 0, 0, 0], [0, 0, 1.5, 0, 0], [0, 0, 0, 10, 0], [0, 0, 0, 0, 1], [0, 0, 0, 0, 2], [60, 1, 5, 20, 4]].map((v) => g.roofLevel_(v)), [0, 1, 2, 3, 2, 2, 1, 2, 2, 3, 3]);
+  eq(g.daily_({ values: [{ validTime: '2026-12-31T02:00:00+00:00/PT6H', value: 12 }, { validTime: '2027-01-01T05:00:00+00:00/P1DT0H', value: null }] }, 'sum'), { '2026-12-30': 6, '2026-12-31': 6 });
+  const w = ready(); w.outlook[2] = [{ properties: { LABEL: 'SLGT', VALID_ISO: '2026-12-31T12:00:00+00:00' }, geometry: { type: 'Polygon', coordinates: [[[-76, 39.5], [-75, 39.5], [-75, 39.95], [-76, 39.95], [-76, 39.5]]] } }]; w.now += 3 * 3600000; w.fire('hourlyCheck'); const b = w.call('getData').plan.before; eq([b.day, b.what, b.level], ['2026-12-31', 'severe storms possible', 2]); assert(!b.areas.some((a) => a.town === 'Collegeville'));
+});
+test('addresses find their ZIP code', () => {
+  const g = ready().gs, t = (a) => (g.place_(a) || {}).zip || ''; eq(['12 Oak St, Media', '3512 West Chester Pike, Newtown Square', '19063 Example Rd, Glen Mills 19342', 'KING OF PRUSSIA', 'Springfield Rd, Darby', 'nowhere at all', '', '19060'].map(t), ['19063', '19073', '19342', '19406', '19023', '', '', '19060']);
+  const z = g.zipList_(); eq(z.length, 200); assert(z.every((x) => /^1[89]\d{3}$/.test(x.zip) && x.town && x.county && x.spot >= 0 && x.spot < 22 && x.lat > 39.6 && x.lat < 40.7 && x.lon < -74.6 && x.lon > -76.2 && x.old >= 0));
+});
+test('sample emails go only to the owners', () => { const w = ready(); signup(w, 'near@example.com', '19060'); w.fire('onNewFormLead'); eq(w.call('sampleStormEmails').ok, true); eq(w.mails.length, 4); assert(w.mails.every((m) => ['owner@example.com', 'tigercustom@gmail.com'].includes(m.to) && m.subject.startsWith('SAMPLE: '))); });
 test('dates Seth types straight into the Sheet are understood', () => {
   const w = ready(), l = add(w), crm = w.sheet('CRM'), c = (n) => crm.rows[0].indexOf(n) + 1; crm.getRange(2, c('Follow up')).setValue('2027-01-05'); crm.getRange(2, c('Visit')).setValue('2027-01-06 13:00'); crm.getRange(2, c('Status')).setValue('quoted');
   const x = w.lead(l.id); eq([x.followUp, x.visit, x.status], ['2027-01-05 08:00', '2027-01-06 13:00', 'Quoted']);
