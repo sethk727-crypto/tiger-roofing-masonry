@@ -14,6 +14,10 @@ a { color: inherit; }
 .top-call { font-weight: 700; text-decoration: none; white-space: nowrap; }
 .top-call span { color: var(--orange); }
 
+.storm-now { background: var(--orange); color: #0a0a0c; font-weight: 600; }
+.storm-now .wrap { padding-top: .8rem; padding-bottom: .8rem; }
+.storm-now a { font-weight: 800; white-space: nowrap; }
+
 .hero { padding: 3rem 0 3.5rem; }
 .hero .wrap { display: grid; grid-template-columns: 1.1fr .9fr; gap: 3rem; align-items: start; }
 h1 { font-size: clamp(2rem, 5vw, 3.25rem); font-weight: 800; line-height: 1.1; letter-spacing: -.02em; text-wrap: balance; }

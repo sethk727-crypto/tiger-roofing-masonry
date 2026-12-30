@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>Stop storm emails | Tiger Roofing & Masonry</title>
+  <link rel="icon" href="/tiger-logo.png">
+  <link rel="stylesheet" href="/landing.css">
+  <style>main { max-width: 30rem; margin: 14vh auto; padding: 0 1.25rem; } h1 { margin-bottom: .75rem; } #stop { width: 100%; margin-top: 1.5rem; border: 0; font-family: inherit; cursor: pointer; } #stop[hidden] { display: none; } #stop:disabled { opacity: .6; } #said { margin-top: 1rem; }</style>
+</head>
+<body>
+<main>
+  <h1>Stop storm emails?</h1>
+  <p>You won't get any more storm emails from Tiger Roofing & Masonry.</p>
+  <button id="stop" class="call" type="button">Unsubscribe</button>
+  <p id="said" role="status"></p>
+</main>
+<script>
+  // The link in the email carries which script to ask (d) and a code for this address (s).
+  const link = new URLSearchParams(location.hash.slice(1)), d = link.get('d') || '', s = link.get('s') || '';
+  const button = document.getElementById('stop'), said = document.getElementById('said');
+  const byEmail = 'Reply STOP to the email instead, and we\'ll take you off the list.';
+  if (!/^[\w-]{10,200}$/.test(d) || !/^[0-9a-f]{32}$/.test(s)) { button.hidden = true; said.textContent = 'This link isn\'t complete. ' + byEmail; }
+  button.addEventListener('click', async () => {
+    button.disabled = true; button.textContent = 'One moment...';
+    try {
+      const r = await fetch('https://script.google.com/macros/s/' + d + '/exec', { method: 'POST', body: JSON.stringify({ api: 'stop', s: s }) });
+      const got = await r.json();
+      if (!got.ok) throw new Error(got.error);
+      document.querySelector('h1').textContent = 'You\'re off the list.';
+      button.hidden = true;
+      said.textContent = 'Changed your mind? You can sign up again on our website any time.';
+    } catch (e) {
+      button.disabled = false; button.textContent = 'Unsubscribe';
+      said.textContent = 'That didn\'t go through. Try again. ' + byEmail;
+    }
+  });
+</script>
+</body>
+</html>
