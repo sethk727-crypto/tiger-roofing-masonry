@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<!-- 9 x 6.5 inch mailer for USPS Every Door Direct Mail, with 1/8 inch extra on every side for cutting.
+     Build the print file with: python3 build.py <area>   (area names the QR code, e.g. garnet-valley) -->
+<html lang="en"><head><meta charset="utf-8"><title>Tiger Roofing & Masonry mailer</title>
+<style>
+@page { size: 9.25in 6.75in; margin: 0; }
+* { box-sizing: border-box; margin: 0; }
+body { font-family: Inter, Arial, sans-serif; color: #111; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.side { position: relative; width: 9.25in; height: 6.75in; overflow: hidden; break-after: page; }
+.side:last-child { break-after: auto; }
+.front { background: #0a0a0c; color: #fff; }
+.photo { position: absolute; inset: 0 0 3in 0; background: url(../project-2.jpg) 50% 22% / cover; }
+.front .logo { position: absolute; left: .4in; bottom: 1.42in; width: 2.05in; filter: drop-shadow(0 0 .06in rgba(0,0,0,.7)); }
+.words { position: absolute; left: .45in; right: 2.8in; bottom: .4in; }
+.front h1 { position: absolute; left: 2.72in; bottom: 1.62in; white-space: nowrap; font-size: 39pt; line-height: 1.03; font-weight: 800; letter-spacing: -.015em; }
+.front .offer { position: absolute; left: 4.4in; bottom: .01in; width: 1.7in; font-size: 17pt; line-height: 1.1; font-weight: 800; color: #fff; }
+.front .tel { font-size: 38pt; font-weight: 800; color: #f97316; line-height: 1; letter-spacing: -.01em; white-space: nowrap; }
+.front .scan { position: absolute; right: .42in; bottom: .36in; width: 1.05in; }
+.scan svg { display: block; width: 100%; background: #fff; padding: .05in; }
+.front .scanwords { position: absolute; right: 1.6in; bottom: .42in; width: .95in; text-align: right; font-size: 11pt; line-height: 1.25; font-weight: 600; }
+.back .left { position: absolute; left: 0; top: 0; bottom: 0; width: 5.3in; background: #0a0a0c; color: #fff; padding: .5in .42in .42in .5in; }
+.back h2 { font-size: 24pt; line-height: 1.08; font-weight: 800; letter-spacing: -.01em; margin-bottom: .13in; }
+.back p, .back li { font-size: 11.5pt; line-height: 1.38; }
+.back h3 { font-size: 12.5pt; font-weight: 800; color: #f97316; margin: .16in 0 .05in; }
+.back ul { padding-left: .19in; }
+.back li::marker { color: #f97316; }
+.back .tel { font-size: 27pt; font-weight: 800; color: #f97316; line-height: 1; margin: .2in 0 .06in; }
+.back .legal { position: absolute; left: .5in; right: .42in; bottom: .4in; font-size: 8.5pt; line-height: 1.4; color: #c9ccd3; }
+.back .right { position: absolute; left: 5.3in; right: 0; top: 0; bottom: 0; background: #fff; }
+.from { position: absolute; left: .3in; top: .42in; font-size: 8.5pt; line-height: 1.35; }
+/* Postage box: at least 1/8 inch from the cut edges, inside the top right 1.625 x 1.375 inch area. */
+.postage { position: absolute; right: .32in; top: .32in; width: 1.02in; padding: .06in 0; border: 1pt solid #000; text-align: center; font: 700 7.5pt/1.28 Arial, sans-serif; }
+.address { position: absolute; left: .9in; top: 2.1in; font: 11pt/1.4 Arial, sans-serif; }
+.back .qr { position: absolute; left: .32in; bottom: .92in; width: 1.3in; }
+.back .qrwords { position: absolute; left: .37in; bottom: .4in; font-size: 10.5pt; line-height: 1.35; }
+.back .qrwords b { display: block; font-size: 13pt; margin-bottom: .03in; }
+</style></head><body>
+<section class="side front">
+  <div class="photo"></div>
+  <img class="logo" src="../tiger-logo.png" alt="">
+  <h1>Is your roof ready<br>for the next storm?</h1>
+  <div class="words">
+    <p class="offer">Free roof check</p>
+    <p class="tel">(610) 656-3960</p>
+  </div>
+  <p class="scanwords">Or scan to pick a day</p>
+  <div class="scan">QR</div>
+</section>
+<section class="side back">
+  <div class="left">
+    <h2>Small roof problems turn into leaks.</h2>
+    <p>A lifted shingle, a cracked pipe boot or loose flashing around a chimney is easy to miss from the ground. We’ll look for free and show you photos.</p>
+    <h3>Call us if</h3>
+    <ul>
+      <li>your roof is about 20 years old or more</li>
+      <li>shingles are curling, cracked or missing</li>
+      <li>there’s shingle grit in your gutters</li>
+      <li>you see a stain on a ceiling</li>
+    </ul>
+    <h3>If it needs work</h3>
+    <p>You get a written price before anything starts. If it’s fine, we’ll tell you, and you owe nothing.</p>
+    <p class="tel">(610) 656-3960</p>
+    <p>Ask for Tom Long, the owner.</p>
+    <p class="legal">Tiger Roofing & Masonry, Newtown Square, PA<br>PA contractor registration PA191413</p>
+  </div>
+  <div class="right">
+    <p class="from"><b>Tiger Roofing & Masonry</b><br>Newtown Square, PA 19073</p>
+    <div class="postage">PRSRT STD<br>ECRWSS<br>U.S. POSTAGE<br>PAID<br>EDDM RETAIL</div>
+    <p class="address">Local<br>Postal Customer</p>
+    <div class="scan qr">QR</div>
+    <p class="qrwords"><b>Scan to pick a day</b>tigerroofingmasonry.co/check</p>
+  </div>
+</section>
+</body></html>
