@@ -8,7 +8,7 @@ const GOOGLE_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSc6Nn-9UtByXHDt2HZ
 
 function sendToGoogleForm(lead) {
   const source = lead['Lead Source'] || 'Website';
-  const details = [lead['ZIP Code'], lead['Project Details & Requirements'], 'From: ' + source];
+  const details = [lead['Address'] || lead['ZIP Code'], lead['Project Details & Requirements'], 'From: ' + source];
   // Every question on the form is required, and the service has to be one of
   // the form's own choices. If the form's questions change, update this too.
   const page = source.split(' (')[0]; // without the ad name

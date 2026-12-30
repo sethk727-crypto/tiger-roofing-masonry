@@ -57,8 +57,8 @@
         </div>
 
         <div class="book" id="book">
-          <h2>Can't talk now? Pick a time.</h2>
-          <p>Tell us when to call and we'll set up your visit.</p>
+          <h2>Book your free roof inspection</h2>
+          <p>Pick a day that works for you. We'll call to confirm it.</p>
           <form id="book-form" action="https://api.sheetmonkey.io/form/33RiaTBpV2HTTSmvNYuukX" method="POST">
             <input type="hidden" name="x-sheetmonkey-redirect" value="">
             <input type="hidden" name="Lead Source" value="Storm Damage Page">
@@ -72,8 +72,8 @@
               <input id="phone" type="tel" name="Phone Number" autocomplete="tel" pattern="[^0-9]*([0-9][^0-9]*){10,11}" title="Enter a 10-digit phone number" required>
             </div>
             <div class="field">
-              <label for="town">Town or ZIP code</label>
-              <input id="town" name="ZIP Code" autocomplete="postal-code" required>
+              <label for="address">Street address and town</label>
+              <input id="address" name="Address" autocomplete="address-line1" required>
             </div>
             <div class="field">
               <label for="problem">What's going on?</label>
@@ -88,15 +88,22 @@
               </select>
             </div>
             <div class="field">
-              <label for="when">Best time to call you</label>
-              <select id="when" name="Best Time To Call">
-                <option>As soon as possible</option>
-                <option>Morning, 8 to 12</option>
-                <option>Afternoon, 12 to 5</option>
-                <option>Evening, 5 to 7</option>
+              <label for="day">Day for your visit</label>
+              <select id="day" name="Visit Day" required>
+                <option value="call">Call me to set a day</option>
               </select>
             </div>
-            <button id="book-btn" type="submit">Request my free inspection</button>
+            <div class="field" id="time-field" hidden>
+              <label for="time">Time</label>
+              <select id="time" name="Visit Time">
+                <option>8 AM to 10 AM</option>
+                <option>10 AM to 12 PM</option>
+                <option>12 PM to 2 PM</option>
+                <option>2 PM to 4 PM</option>
+                <option>4 PM to 6 PM</option>
+              </select>
+            </div>
+            <button id="book-btn" type="submit">Request this visit</button>
             <p class="book-status" id="book-status" role="status" aria-live="polite"></p>
             <p class="fine">We use your number to call about this job. No obligation.</p>
           </form>
@@ -151,7 +158,7 @@
 
   <nav class="bar" aria-label="Contact">
     <a href="tel:+16106563960">Call now</a>
-    <a href="#book">Pick a time</a>
+    <a href="#book">Pick a day</a>
   </nav>
 
   <script src="/leads.js"></script>
