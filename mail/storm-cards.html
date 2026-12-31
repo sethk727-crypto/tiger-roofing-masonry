@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<!-- Cards to hand out at doors. Page 1: before a storm. Page 2: after one. Two cards to a sheet: print on plain
+     letter paper and cut in half. Build with: python3 build.py storm-card storm-cards -->
+<html lang="en"><head><meta charset="utf-8"><title>Tiger Roofing & Masonry storm cards</title>
+<style>
+@page { size: 8.5in 11in; margin: 0; }
+* { box-sizing: border-box; margin: 0; }
+body { font-family: Inter, Arial, sans-serif; color: #111; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.card { position: relative; width: 8.5in; height: 5.5in; padding: .5in .6in; overflow: hidden; }
+.card:nth-child(odd) { border-bottom: 1px dashed #999; }
+.card:nth-child(2) { break-after: page; }
+h1 { font-size: 29pt; line-height: 1.07; font-weight: 800; letter-spacing: -.02em; width: 5.7in; }
+.card img { position: absolute; right: .55in; top: .42in; width: 1.3in; }
+.fill { font-size: 13.5pt; line-height: 1.2; margin: .24in 0 .16in; font-weight: 600; }
+.fill i { display: inline-block; border-bottom: 1.2pt solid #111; height: .2in; }
+.card p.say, .card li { font-size: 12.4pt; line-height: 1.42; }
+.say { width: 7.1in; margin-bottom: .1in; }
+.card ul { padding-left: .22in; margin-bottom: .1in; }
+.low { position: absolute; left: .6in; right: .55in; bottom: .42in; display: flex; align-items: end; justify-content: space-between; gap: .25in; border-top: 3pt solid #f97316; padding-top: .14in; }
+.low p { font-size: 10.5pt; line-height: 1.4; }
+.low .tel { font-size: 29pt; font-weight: 800; line-height: 1.1; letter-spacing: -.01em; }
+.scan svg { display: block; width: 1.05in; }
+</style></head><body>
+<section class="card"><img src="../tiger-logo.png" alt=""><h1>When the wind picks up, will you be lying in bed thinking about your roof?</h1>
+<p class="fill">Forecast for <i style="width:1.65in"></i> : <i style="width:3.6in"></i></p>
+<p class="say">I’m checking roofs near you before it gets here. It’s free. I’ll show you photos of whatever I find, and if your roof is fine, I’ll tell you.</p>
+<p class="say">If I can’t get to you in time, I’ll come right after. Please don’t climb up there yourself.</p><div class="low"><div><p>Call or text Tom Long, the owner</p><p class="tel">(610) 656-3960</p><p>Tiger Roofing & Masonry, Newtown Square, PA. PA registration PA191413</p></div><div class="scan">QR</div></div></section>
+<section class="card"><img src="../tiger-logo.png" alt=""><h1>When the wind picks up, will you be lying in bed thinking about your roof?</h1>
+<p class="fill">Forecast for <i style="width:1.65in"></i> : <i style="width:3.6in"></i></p>
+<p class="say">I’m checking roofs near you before it gets here. It’s free. I’ll show you photos of whatever I find, and if your roof is fine, I’ll tell you.</p>
+<p class="say">If I can’t get to you in time, I’ll come right after. Please don’t climb up there yourself.</p><div class="low"><div><p>Call or text Tom Long, the owner</p><p class="tel">(610) 656-3960</p><p>Tiger Roofing & Masonry, Newtown Square, PA. PA registration PA191413</p></div><div class="scan">QR</div></div></section>
+<section class="card"><img src="../tiger-logo.png" alt=""><h1>The storm is gone. Did it leave something on your roof?</h1>
+<p class="say" style="margin-top:.2in">Walk around your house and look up. Do you notice any of these?</p>
+<ul><li>Shingles in the yard, or lifted or missing on the roof</li><li>Bent metal around the chimney or vents</li><li>A new stain on a ceiling</li></ul>
+<p class="say">Not sure? I’ll look for free, show you photos, and put any price in writing. If it’s fine, you owe me nothing.</p><div class="low"><div><p>Call or text Tom Long, the owner</p><p class="tel">(610) 656-3960</p><p>Tiger Roofing & Masonry, Newtown Square, PA. PA registration PA191413</p></div><div class="scan">QR</div></div></section>
+<section class="card"><img src="../tiger-logo.png" alt=""><h1>The storm is gone. Did it leave something on your roof?</h1>
+<p class="say" style="margin-top:.2in">Walk around your house and look up. Do you notice any of these?</p>
+<ul><li>Shingles in the yard, or lifted or missing on the roof</li><li>Bent metal around the chimney or vents</li><li>A new stain on a ceiling</li></ul>
+<p class="say">Not sure? I’ll look for free, show you photos, and put any price in writing. If it’s fine, you owe me nothing.</p><div class="low"><div><p>Call or text Tom Long, the owner</p><p class="tel">(610) 656-3960</p><p>Tiger Roofing & Masonry, Newtown Square, PA. PA registration PA191413</p></div><div class="scan">QR</div></div></section>
+</body></html>

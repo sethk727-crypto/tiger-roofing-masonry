@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<!-- Facebook and Instagram ad pictures. Build the PNGs with: node build.cjs
+     ?ad=street | leak | wind | hail | brand  &size=feed (1440x1800) | story (1080x1920) -->
+<html lang="en"><head><meta charset="utf-8"><title>Tiger Roofing ads</title>
+<style>
+* { box-sizing: border-box; margin: 0; }
+html { font-size: 10px; }
+body { width: 100vw; height: 100vh; overflow: hidden; background: #0a0a0c; color: #fff; font-family: Inter, Arial, sans-serif; position: relative; display: flex; flex-direction: column; }
+.photo, .plate { flex: 1; min-height: 0; background-size: cover; }
+.panel { background: #0a0a0c; border-top: 1.4rem solid #f97316; padding: 6rem 7rem; }
+h1 { font-weight: 800; letter-spacing: -.028em; line-height: 1.02; text-wrap: balance; }
+.sub { font-weight: 500; line-height: 1.3; color: #d6d9e0; margin-top: 2.6rem; }
+.foot { display: flex; align-items: center; justify-content: space-between; gap: 4rem; margin-top: 5rem; }
+.offer { background: #f97316; color: #0a0a0c; font-weight: 800; letter-spacing: -.01em; padding: 2.4rem 3.6rem; border-radius: 1.4rem; white-space: nowrap; }
+.who { text-align: right; line-height: 1.3; font-weight: 700; }
+.who small { display: block; font-weight: 500; color: #b6bbc5; font-size: .68em; }
+.badge { position: absolute; filter: drop-shadow(0 .6rem 2rem rgba(0,0,0,.55)); }
+
+.feed h1 { font-size: 13.4rem; } .feed .sub { font-size: 5rem; } .feed .offer { font-size: 5.4rem; } .feed .who { font-size: 4.6rem; }
+.feed .badge { width: 25rem; right: 5.5rem; top: 5rem; }
+
+/* Phones cover the top 14% and the bottom 20% of a story with their own buttons. */
+.story .panel { padding: 5.5rem 7rem 39.5rem; }
+.story h1 { font-size: 10.4rem; } .story .sub { font-size: 4.1rem; } .story .foot { margin-top: 4rem; } .story .offer { font-size: 4.2rem; padding: 2rem 2.8rem; } .story .who { font-size: 3.7rem; }
+.story .badge { width: 19rem; right: 5rem; top: 27rem; }
+
+.street .photo { background-image: url(../project-2.jpg); background-position: 32% 24%; }
+.street.story .photo { background-position: 30% 20%; }
+.leak .plate { display: block; width: 100%; }
+
+/* The wind and hail ads are words only: the headline, then three promises. */
+.plain .panel { border: 0; flex: 1; display: flex; flex-direction: column; background: none; }
+.plain { border-top: 3rem solid #f97316; }
+.plain h1 { padding-right: 20rem; } .plain ol { list-style: none; padding: 0; margin-top: auto; font-weight: 600; }
+.plain .lead { font-weight: 800; color: #f97316; margin-top: auto; } .plain .lead + ol { margin-top: 2rem; }
+.plain li { border-top: .3rem solid #34373f; padding: 2.4rem 0; }
+.plain.feed h1 { font-size: 15.4rem; padding-right: 0; } .plain.feed .panel { padding-top: 36rem; } .plain.feed .lead, .plain.feed li { font-size: 5.6rem; line-height: 1.22; }
+.plain.story h1 { font-size: 10.6rem; padding-right: 0; } .plain.story .lead, .plain.story li { font-size: 4.3rem; line-height: 1.22; } .plain.story .panel { padding-top: 48rem; }
+.plain .badge { left: 6.5rem; right: auto; } .plain.story .badge { top: 25rem; }
+
+.hail { background: #f3efe6; color: #0a0a0c; }
+.hail .lead { color: #0a0a0c; } .hail li { border-color: #c9c2b3; } .hail .who small { color: #4a463d; }
+.hail.feed h1 { font-size: 13.6rem; } .hail.story h1 { font-size: 10rem; }
+
+.brand { background: #f97316; color: #0a0a0c; }
+.brand .plate { background: #0a0a0c; display: grid; place-items: center; }
+.brand .plate img { width: 80rem; }
+.brand .panel { background: none; border: 0; }
+.brand .sub { color: #1c1208; font-weight: 600; }
+.brand .offer { background: #0a0a0c; color: #fff; }
+.brand .who small { color: #1c1208; }
+.brand.story .plate { padding-top: 20rem; } .brand.story .plate img { width: 62rem; }
+</style></head><body><script>
+const q = new URLSearchParams(location.search), ad = q.get('ad') || 'street', size = q.get('size') || 'feed';
+const words = {
+  street: ['Have you noticed new roofs on your street?', 'Homes built together get old together. If yours is about 20 years old, get the roof checked.'],
+  leak: ['Imagine the next big rain without the bucket.', 'Drip or ceiling stain? We look for where it starts, show you photos and put the price in writing.'],
+  wind: ['Lying in bed, listening to the wind, thinking about your roof?', ''],
+  // Only while it is true and recent: change the day and place after each storm, or stop the ad.
+  hail: ['Hail on Nov.&nbsp;12. Has anybody looked at your roof since?', '', 'Inch-wide hail was reported in Ambler, Bridgeport and Plymouth.'],
+  brand: ['When it leaks, call the tiger.', 'Roofs, chimneys and stone work by a local owner with about 35 years of experience.']
+}[ad];
+// A drawing, because there is no real photo of a leak to show.
+const drip = `<svg class="plate" viewBox="0 0 1440 1000" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><rect width="1440" height="1000" fill="#d9dde3"/><path d="M0 0H1440V330H0Z" fill="#f4f1ea"/><path d="M0 330H1440V352H0Z" fill="#c3c8d0"/><g transform="translate(610 190)"><path d="M-330 4C-350-62-250-112-150-104C-70-150 60-138 120-108C230-126 338-70 326 4C344 66 232 104 138 92C60 132-66 126-140 94C-236 112-322 74-330 4Z" fill="#c99a5b"/><path d="M-296 4C-312-50-228-88-142-82C-64-122 52-112 108-86C206-100 300-56 290 2C304 52 208 82 126 72C54 106-58 100-128 74C-212 88-288 60-296 4Z" fill="#e8cfa4"/><path d="M-190 0C-196-40-120-66-60-56C10-80 90-62 128-34C190-30 200 22 150 36C90 66-20 62-74 44C-140 50-186 34-190 0Z" fill="#cfa468"/><path d="M-110 0C-104-30-40-40 4-32C60-36 100-10 84 14C40 38-60 34-110 0Z" fill="#a9763a"/></g><path d="M596 214C596 250 580 262 580 284A18 18 0 0 0 616 284C616 262 600 250 600 214Z" fill="#4f8fc4"/><path d="M598 420C598 420 560 486 560 516A38 38 0 0 0 636 516C636 486 598 420 598 420Z" fill="#4f8fc4"/><path d="M598 640C598 640 568 692 568 716A30 30 0 0 0 628 716C628 692 598 640 598 640Z" fill="#4f8fc4"/><path d="M416 806H780L742 1010H454Z" fill="#f97316"/><ellipse cx="598" cy="806" rx="188" ry="34" fill="#c2540a"/><ellipse cx="598" cy="814" rx="160" ry="24" fill="#4f8fc4"/><path d="M412 806C430 600 766 600 784 806" fill="none" stroke="#5b616c" stroke-width="10"/></svg>`;
+const plain = ad === 'wind' || ad === 'hail'; // words only
+document.body.className = (plain ? 'plain ' : '') + ad + ' ' + size;
+document.body.innerHTML = (plain ? '<img class="badge" src="../tiger-logo.png" alt="">' : ad === 'leak' ? drip + '<img class="badge" src="../tiger-logo.png" alt="">' : ad === 'brand' ? '<div class="plate"><img src="../tiger-logo.png" alt=""></div>' : '<div class="photo"></div><img class="badge" src="../tiger-logo.png" alt="">') +
+  '<div class="panel"><h1>' + words[0] + '</h1>' + (words[1] ? '<p class="sub">' + words[1] + '</p>' : '<p class="lead">' + (words[2] || 'Three promises I’ll make you:') + '</p><ol><li>I’ll show you photos of whatever I find</li><li>You’ll get the price in writing first</li><li>If your roof is fine, I’ll tell you</li></ol>') + '<div class="foot"><span class="offer">Free roof check</span><p class="who">(610) 656-3960<small>Tiger Roofing & Masonry</small><small>PA registered, PA191413</small></p></div></div>';
+</script></body></html>
