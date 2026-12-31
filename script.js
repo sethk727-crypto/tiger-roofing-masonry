@@ -18,6 +18,10 @@ document.addEventListener('DOMContentLoaded', () => {
         this.classList.add('active');
       }
 
+      // Close the phone menu so it doesn't cover the page just picked
+      const navToggle = document.getElementById('nav-toggle');
+      if (navToggle) navToggle.checked = false;
+
       // Hide all views and reset animations
       tabViews.forEach(view => {
         view.classList.remove('active-view');
@@ -230,7 +234,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // Network/service failure: keep every field intact and surface the
         // hotline so the lead can still reach us immediately.
         setFormBtn(
-          '<i class="fa-solid fa-triangle-exclamation"></i> CONNECTION ISSUE — CALL (610) 656-3960',
+          '<i class="fa-solid fa-triangle-exclamation"></i> CONNECTION ISSUE. CALL (610) 656-3960',
           '#ef4444', '0 0 30px rgba(239, 68, 68, 0.7)', false
         );
         setTimeout(() => {

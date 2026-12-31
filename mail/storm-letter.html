@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<!-- One personal letter per house after a storm: plain 8.5 x 11 paper, folded into a stamped envelope.
+     storm_letters.py fills in the CAPITAL words from a private list. Keep that list out of this public repo. -->
+<html lang="en"><head><meta charset="utf-8"><title>Tiger Roofing & Masonry storm letter</title>
+<style>
+@page { size: 8.5in 11in; margin: 0; }
+* { box-sizing: border-box; margin: 0; }
+body { font-family: Inter, Arial, sans-serif; color: #111; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.letter { width: 8.5in; height: 11in; padding: .6in .95in 0; overflow: hidden; break-after: page; }
+.letter:last-child { break-after: auto; }
+.head { display: flex; align-items: center; justify-content: space-between; border-bottom: 2.5pt solid #f97316; padding-bottom: .12in; }
+.head img { height: .85in; }
+.head p { text-align: right; font-size: 10pt; line-height: 1.45; }
+.head b { font-size: 12.5pt; }
+.to { margin: .22in 0 0; font-size: 11.5pt; line-height: 1.45; }
+h1 { font-size: 22pt; line-height: 1.12; font-weight: 800; letter-spacing: -.02em; margin: .2in 0 .15in; }
+.body p, .body li { font-size: 12pt; line-height: 1.45; text-wrap: pretty; }
+.body p { margin-bottom: .11in; }
+.body ol { padding-left: .3in; margin: 0 0 .12in; }
+.body li { margin-bottom: .04in; }
+.act { display: flex; align-items: center; justify-content: space-between; border-top: 1.5pt solid #111; border-bottom: 1.5pt solid #111; margin: .12in 0; padding: .1in 0; }
+.act .tel { font-size: 26pt; font-weight: 800; line-height: 1.15; letter-spacing: -.01em; }
+.act p { margin: 0; font-size: 11pt; }
+.scan svg { display: block; width: .95in; }
+</style></head><body><!--START--><section class="letter">
+  <div class="head"><img src="../tiger-logo.png" alt=""><p><b>Tiger Roofing & Masonry</b><br>Newtown Square, PA<br>PA contractor registration PA191413</p></div>
+  <p class="to">To the owner of<br>STREET<br>TOWN, PA ZIPCODE</p>
+  <h1>About the roof at STREET</h1>
+  <div class="body">
+  <p>STORMLINE Let me ask you a personal question. Has anybody looked at your roof since?</p>
+  AGELINE
+  <p>I haven’t, so I can’t tell you it’s damaged. It may be fine. But DAMAGELINE</p>
+  <p>Imagine, for a moment, that it’s a month from today. It’s two in the morning and it’s raining hard. You’re either listening for a drip, or you’re asleep, because somebody already checked.</p>
+  <p>I’m Tom Long. I own Tiger Roofing & Masonry, and I’ve been doing this for about 35 years. I’ll look at your roof for free. Here are three promises I’ll make you:</p>
+  <ol>
+    <li><b>You’ll see what I see.</b> I’ll show you photos of whatever I find.</li>
+    <li><b>You’ll get the price in writing</b> before any work starts.</li>
+    <li><b>If your roof is fine, I’ll tell you,</b> and you’ll owe me nothing.</li>
+  </ol>
+  <p>Okay, you’re probably thinking, “What’s the catch?” Here it is: some roofs I check need work, and I hope you’ll pick me to do it.</p>
+  <p>So now you have to choose. Let me look first, or wait for the ceiling to tell you.</p>
+  <div class="act"><div><p>Call or text me</p><p class="tel">(610) 656-3960</p><p>Or scan to pick a day: tigerroofingmasonry.co/check</p></div><div class="scan">QR</div></div>
+  <p>Tom Long, owner</p>
+  <p><b>P.S.</b> When you’re lying in bed tonight and it starts to rain, you’ll think about this letter. Call me in the morning.</p>
+  </div>
+</section><!--END--></body></html>
