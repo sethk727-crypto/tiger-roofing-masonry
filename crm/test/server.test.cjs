@@ -1,8 +1,10 @@
 // node crm/test/server.test.cjs     Runs Code.gs against fakes. Sends nothing anywhere.
+// Add 1/4, 2/4, 3/4 or 4/4 to run a quarter of them, so four can run side by side.
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const { makeWorld, formRow } = require('./fakes.cjs');
 let n = 0, bad = 0;
-const test = (name, fn) => { n++; try { fn(); console.log('ok   ' + name); } catch (e) { bad++; console.log('FAIL ' + name + '\n     ' + (e.stack || e).split('\n').slice(0, 6).join('\n     ')); } };
+const [part, parts] = (process.argv[2] || '1/1').split('/').map(Number); let seen = 0;
+const test = (name, fn) => { if (seen++ % parts !== part - 1) return; n++; try { fn(); console.log('ok   ' + name); } catch (e) { bad++; console.log('FAIL ' + name + '\n     ' + (e.stack || e).split('\n').slice(0, 6).join('\n     ')); } };
 const eq = (a, b, m) => assert.deepStrictEqual(JSON.parse(JSON.stringify(a === undefined ? null : a)), JSON.parse(JSON.stringify(b)), m);
 
 const NOW = '2026-12-30T15:00:00Z'; // Wed 10:00 AM Eastern
@@ -469,6 +471,14 @@ test('the same phone number filling out the form again updates one lead and ring
   fill({ visit: 'Tue, Jan 5, 2027, 10 AM to 12 PM' }); eq(w.leads().length, 1);
   w.call('bookVisit', req(), id, { date: '2027-01-05', time: '10:00' }); fill({ visit: 'Wed, Jan 6, 2027, 8 AM to 10 AM' }); eq([w.lead(id).visit, w.lead(id).wants, w.lead(id).status], ['2027-01-05 10:00', '2027-01-05 10:00', 'Visit booked'], 'a booked visit is never moved by the form');
   w.call('setStatus', req(), id, 'Won'); w.now += 86400000; fill({}); eq(w.leads().length, 2, 'a finished job starts a new lead');
+});
+test('one person sending the form over and over rings once an hour, but a new visit time always rings', () => {
+  const w = ready(), fill = (o) => { w.form(formRow(Object.assign({}, LEAK, o), '', new w.Date(w.now).toISOString(), w)); w.fire('onNewFormLead'); };
+  fill({}); eq(w.mails.length, 1);
+  for (let i = 0; i < 6; i++) { w.now += 5000; fill({ problem: 'Try ' + i }); }
+  w.fire('hourlyCheck'); eq([w.leads().length, w.mails.length], [1, 1]); const id = w.leads()[0].id; eq(w.lead(id).notes.length, 6, 'every try is still written down');
+  const visit = 'Tue, Jan 5, 2027, 10 AM to 12 PM'; w.now += 60000; fill({ visit }); eq(w.mails.length, 2, 'asking for a visit rings'); w.now += 60000; fill({ visit, problem: 'More' }); eq(w.mails.length, 2, 'the same visit does not');
+  w.now += 2 * 3600000; fill({}); eq(w.mails.length, 3, 'later on it rings again');
 });
 test('a double tap on the form makes one lead and one alert; two people stay two', () => {
   const w = ready(); w.form(formRow(LEAK, '', '2026-12-30T14:59:00Z', w)); w.form(formRow(LEAK, '', '2026-12-30T14:59:03Z', w)); w.form(formRow(Object.assign({}, LEAK, { 'Client Full Name': 'Two', 'Phone Number': '6105550999' }), '', '2026-12-30T14:59:05Z', w)); w.fire('onNewFormLead');

@@ -35,7 +35,7 @@ Anyone with the private link can see the leads. Do not forward it.
 ## Texts and repeat forms
 
 - **Text** opens the phone's own texts with the words filled in. After it, the app asks if it was sent, and brings the person back tomorrow. The app cannot read texts, so tap **They texted back** when they answer.
-- If someone with an open lead fills out the form again, the same lead is updated and both phones ring. A new lead is made only if the old one is Won, Lost or Junk.
+- If someone with an open lead fills out the form again, the same lead is updated and both phones ring, at most once an hour for one person unless they ask for a new visit time. A new lead is made only if the old one is Won, Lost or Junk.
 
 ## No email with the link?
 

@@ -188,7 +188,7 @@ function formRow(fields, query, when, w) {
   const src = fs.readFileSync(path.join(__dirname, '..', '..', 'leads.js'), 'utf8');
   let sent = null;
   const ctx = {
-    URLSearchParams, Object, Error, window: { location: { search: query || '' } }, Date,
+    URLSearchParams, Object, Error, window: { location: { search: query || '', hostname: 'www.tigerroofingmasonry.co' } }, document: { querySelectorAll: () => [] }, Date,
     FormData: class { constructor(f) { this.f = f; } forEach(cb) { Object.entries(this.f).forEach(([k, v]) => cb(v, k)); } },
     fetch: (url, o) => { if (url.includes('docs.google.com')) sent = o.body; return Promise.resolve({ ok: true }); }, JSON
   };

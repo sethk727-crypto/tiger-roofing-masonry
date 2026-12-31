@@ -669,7 +669,10 @@ function again_(l, a, when) {
   if (!l.address && a.town) out.address = clean_(oneLine_(a.town), 300);
   if (wants && !ahead) out.wants = wants;
   if (l.status !== 'New') out.followUp = now; // on today's list, whatever stage they are at
-  if (l.alert) out.alert = 'again';
+  // Ring again at most once an hour for one person, unless they now ask for a visit time.
+  // Whatever they add in between still lands on the lead.
+  const rang = Math.max(l.created, (l.notes.match(/\[[\d: -]+\] Filled out the form again/g) || []).reduce(function (t, n) { return Math.max(t, toDate_(n.slice(1, 17)).getTime()); }, 0));
+  if (l.alert && (Date.now() - rang >= 60 * 60000 || (out.wants && out.wants !== l.wants))) out.alert = 'again';
   return out;
 }
 
