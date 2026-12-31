@@ -6,6 +6,10 @@
 const SHEET_ENDPOINT = 'https://api.sheetmonkey.io/form/33RiaTBpV2HTTSmvNYuukX';
 const GOOGLE_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSc6Nn-9UtByXHDt2HZIblwIRALdp62IZyx-bYD830-fGkDsgA/formResponse';
 
+// Only the live site sends. Anywhere else (a test copy, a preview) the form shows its
+// "please call" message, so a test can never ring anyone's phone.
+const LIVE = /^(www\.)?tigerroofingmasonry\.co$/.test(window.location.hostname);
+
 function sendToGoogleForm(lead) {
   const source = lead['Lead Source'] || 'Website';
   const details = [lead['Address'] || lead['ZIP Code'], lead['Project Details & Requirements'], 'From: ' + source];
@@ -39,6 +43,7 @@ function adSource() {
 
 // Named fields become sheet columns.
 async function sendToSheet(formEl, extra) {
+  if (!LIVE) throw new Error('Not the live site, so nothing was sent');
   const payload = {};
   new FormData(formEl).forEach((value, key) => {
     if (key === '_gotcha' || key.indexOf('x-sheetmonkey') === 0) return;
@@ -61,3 +66,14 @@ async function sendToSheet(formEl, extra) {
   });
   if (!res.ok) throw new Error('SheetMonkey responded ' + res.status);
 }
+
+// Numbers no US phone can have, like (610) 000-0000, get asked for again instead of alerting anyone.
+document.querySelectorAll('input[type="tel"]').forEach((box) => {
+  const check = () => {
+    const digits = box.value.replace(/\s*(x|ext).*$/i, '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+    const fine = !box.value.trim() || /^[2-9]\d{2}[2-9]\d{6}$/.test(digits) || /^\s*\+(?!1)/.test(box.value);
+    box.setCustomValidity(fine ? '' : 'Please check the phone number so we can call you back.');
+  };
+  box.addEventListener('input', check);
+  box.addEventListener('change', check);
+});
