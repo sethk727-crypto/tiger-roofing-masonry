@@ -12,6 +12,7 @@ const ROOT = path.join(__dirname, '..', '..');
 
 function world(kind) {
   const w = makeWorld(NOW);
+  w.props.MAIL_ADDRESS = '1 Mailing Test Way, Media, PA 19063';
   w.gs.setup(); w.url = 'https://script.google.com/macros/s/AKfake/exec'; w.gs.doGet({ parameter: {} }); w.k = w.props.TOKEN; w.active = '';
   const leak = (name, phone, zip, problem, when, page, ago) => w.form(formRow({ 'Client Full Name': name, 'Phone Number': phone, 'ZIP Code': zip, 'Lead Source': page, problem, when }, '?utm_source=google&utm_campaign=roof-leak', w.now - ago, w));
   let q = 0; const call = (fn, ...a) => { const r = w.gs[fn](w.k, 'seed-req-' + (++q), ...a); assert(r.ok, r.error); return r.lead; };

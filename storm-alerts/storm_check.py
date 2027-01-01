@@ -7,7 +7,7 @@
 It never sends anything. If a storm qualifies, the finished email is written to
 out/. Uses only free National Weather Service data and the standard library.
 """
-import argparse, collections, datetime as dt, html, json, pathlib, re, sys, urllib.request
+import argparse, collections, datetime as dt, html, json, os, pathlib, re, sys, urllib.request
 from zoneinfo import ZoneInfo
 
 ET = ZoneInfo("America/New_York")
@@ -125,6 +125,7 @@ def write(name, campaign, subject, preview, headline, intro, check_title, checks
     page = (HERE / "email-template.html").read_text()
     fill = {"SUBJECT": subject, "PREVIEW": preview, "HEADLINE": headline, "INTRO": intro,
             "CHECK_TITLE": check_title, "OFFER": offer,
+            "ADDRESS": os.environ.get("MAIL_ADDRESS", "ADD THE MAILING ADDRESS BEFORE SENDING"),
             "SITE": f"https://www.tigerroofingmasonry.co/?utm_source=email&utm_medium=email&utm_campaign={campaign}"}
     for k, v in fill.items():
         page = page.replace(f"[[{k}]]", html.escape(v))
