@@ -29,6 +29,7 @@ Anyone with the private link can see the leads. Do not forward it.
 - About every 3 hours the script reads the National Weather Service forecast for 200 ZIP codes and the national severe storm outlook, up to 3 days ahead. Roof danger is rated from wind gusts, rain, ice and snow (`ROOF_RULES` in `Code.gs`). When two ZIP codes face the same danger, the one with more owner-lived homes built 1990 to 2009 comes first.
 - When a storm that is hard on roofs is coming, the owners get an email and a phone alert, and **Today** lists the open leads there, with a text ready to send. Leads added from the storm map never asked us for anything, so they are left out.
 - People who signed up for storm alerts on the website get one email before and one after, at most one of each per week, between 8 AM and 7 PM. Nobody else does. The emails come from the Google account that ran setup; and tigercustom@gmail.com gets the replies.
+- Storm emails must show a mailing address. It is not in this public file: fill in `MAIL_ADDRESS` near the top of the storm settings in your own pasted copy. The script remembers it within the hour, so later pastes can leave it blank. Until it has one, no storm emails go out.
 - Every storm email has an unsubscribe link to `/stop/`. If someone replies STOP instead, type anything in their row's `Unsubscribed` column on the `Storm Signups` tab.
 - On **Report**, at the bottom: **Email me a sample** sends both emails to the owners only, and **Turn storm emails off** stops them.
 

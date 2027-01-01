@@ -15,6 +15,7 @@ const SIGNUP = { 'Email Address': 'neighbor@example.com', 'ZIP Code': '19073', '
 function ready(now = NOW, before) {
   const w = makeWorld(now);
   if (before) before(w);
+  w.props.MAIL_ADDRESS = '1 Mailing Test Way, Media, PA 19063';
   w.gs.setup();
   w.url = EXEC;
   w.gs.doGet({ parameter: {} });
@@ -500,7 +501,7 @@ test('storm coming: the right people get one email, open leads there are listed,
   w.post({ k: w.k, api: 'add', ref: 'map-0009x', lead: { name: 'Map Name', phone: '6105550204', address: '4 Test Rd, Garnet Valley', problem: 'Hail' } }); w.fire('hourlyCheck'); w.mails.length = 0; w.pushes.length = 0; w.now += 3 * 3600000;
   blow(w, 55, '2027-01-01', south); w.fire('hourlyCheck'); const own = w.mails.filter((m) => !m.replyTo), out = letters(w);
   eq(own.map((m) => m.subject), ['Storm coming Fri, Jan 1: gusts to 55 mph']); assert(/Hardest on roofs: Glen Mills, Garnet Valley/.test(own[0].body) && /2 people already asked/.test(own[0].body), own[0].body); eq(w.pushes.length, 1);
-  eq(out.map((m) => m.to), ['near@example.com']); for (const s of ['forecast for Garnet Valley on Friday, January 1 has gusts to 55 mph', '(610) 656-3960', '/check/?utm_source=email&utm_campaign=before-2027-01-01', '3512 West Chester Pike', 'PA191413', '/stop/#d=AKfake&s=']) assert(out[0].body.includes(s), s + '\n' + out[0].body);
+  eq(out.map((m) => m.to), ['near@example.com']); for (const s of ['forecast for Garnet Valley on Friday, January 1 has gusts to 55 mph', '(610) 656-3960', '/check/?utm_source=email&utm_campaign=before-2027-01-01', '1 Mailing Test Way', 'PA191413', '/stop/#d=AKfake&s=']) assert(out[0].body.includes(s), s + '\n' + out[0].body);
   eq(out[0].subject, 'Friday: gusts to 55 mph. Is your roof ready?'); assert(!/undefined|NaN|null|\[object/.test(out[0].body + out[0].htmlBody)); assert(!out[0].body.includes(w.k) && !out[0].htmlBody.includes(w.k), 'the private link never leaves');
   const p = w.call('getData').plan.before; eq([p.day, p.level, p.emailed, p.first.map((f) => f.id)], ['2027-01-01', 2, 1, [wet.id, old.id]]); eq(p.areas[0].town, 'Glen Mills'); assert(!p.areas.some((a) => a.town === 'Collegeville'));
   for (let i = 0; i < 8; i++) { w.now += 3600000; w.fire('hourlyCheck'); } eq([letters(w).length, w.mails.length], [1, 2], 'nothing repeats'); assert(dry);
@@ -510,6 +511,11 @@ test('storm emails: night, off switch, no app address, a failed send, and the da
   eq(go((w) => { w.now = Date.parse('2026-12-31T01:30:00Z'); }), 0); eq(go((w) => { eq(w.call('stormEmails', false).paused, true); }), 0); eq(go((w) => { delete w.props.APP_URL; }), 0); eq(go((w) => { w.quota = 26; }), 0, 'lead alerts come first'); eq(go(() => {}), 1);
   const w = ready(); signup(w, 'near@example.com', '19060'); w.fire('onNewFormLead'); blow(w, 55, '2027-01-01'); w.now += 3 * 3600000; w.mailDown = true; w.fire('hourlyCheck'); eq(w.call('getData').plan.before.emailed, 0); w.mailDown = false; w.now += 3600000; w.fire('hourlyCheck'); eq(letters(w).length, 1);
   w.now += 2 * 86400000; blow(w, 60, '2027-01-04'); w.fire('hourlyCheck'); eq(letters(w).length, 1, 'at most one a week'); w.now = Date.parse('2027-01-10T15:00:00Z'); w.sky = () => ({ windGust: { values: [{ validTime: '2027-01-11T20:00:00+00:00/PT3H', value: 100 }] } }); w.fire('hourlyCheck'); eq(letters(w).length, 2);
+});
+test('no mailing address, no storm emails; and the public file never holds one', () => {
+  const w = ready(); delete w.props.MAIL_ADDRESS; signup(w, 'near@example.com', '19060'); w.fire('onNewFormLead'); blow(w, 55, '2027-01-01'); w.now += 3 * 3600000; w.fire('hourlyCheck'); eq(letters(w).length, 0);
+  assert(/mailing address/.test(w.call('sampleStormEmails').error)); w.props.MAIL_ADDRESS = '1 Mailing Test Way'; w.now += 3600000; w.fire('hourlyCheck'); eq(letters(w).length, 1, 'goes out once there is one'); assert(letters(w)[0].htmlBody.includes('1 Mailing Test Way'));
+  assert(/^const MAIL_ADDRESS = '';$/m.test(fs.readFileSync(path.join(__dirname, '..', 'Code.gs'), 'utf8')), 'the public copy stays blank');
 });
 test('unsubscribe: needs only the code, works at once, and a new signup is a new yes', () => {
   const w = ready(); signup(w, 'NEAR@example.com', '19060'); signup(w, 'near@example.com', '19060', '2026-12-29T16:00:00Z'); w.fire('onNewFormLead'); blow(w, 55, '2027-01-01'); w.now += 3 * 3600000; w.fire('hourlyCheck'); eq(letters(w).length, 1, 'signed up twice, one email');
@@ -535,7 +541,7 @@ test('levels, amounts by day, and the severe storm outlook', () => {
   const w = ready(); w.outlook[2] = [{ properties: { LABEL: 'SLGT', VALID_ISO: '2026-12-31T12:00:00+00:00' }, geometry: { type: 'Polygon', coordinates: [[[-76, 39.5], [-75, 39.5], [-75, 39.95], [-76, 39.95], [-76, 39.5]]] } }]; w.now += 3 * 3600000; w.fire('hourlyCheck'); const b = w.call('getData').plan.before; eq([b.day, b.what, b.level], ['2026-12-31', 'severe storms possible', 2]); assert(!b.areas.some((a) => a.town === 'Collegeville'));
 });
 test('addresses find their ZIP code', () => {
-  const g = ready().gs, t = (a) => (g.place_(a) || {}).zip || ''; eq(['12 Oak St, Media', '3512 West Chester Pike, Newtown Square', '19063 Example Rd, Glen Mills 19342', 'KING OF PRUSSIA', 'Springfield Rd, Darby', 'nowhere at all', '', '19060'].map(t), ['19063', '19073', '19342', '19406', '19023', '', '', '19060']);
+  const g = ready().gs, t = (a) => (g.place_(a) || {}).zip || ''; eq(['12 Oak St, Media', '12 West Chester Pike, Newtown Square', '19063 Example Rd, Glen Mills 19342', 'KING OF PRUSSIA', 'Springfield Rd, Darby', 'nowhere at all', '', '19060'].map(t), ['19063', '19073', '19342', '19406', '19023', '', '', '19060']);
   const z = g.zipList_(); eq(z.length, 200); assert(z.every((x) => /^1[89]\d{3}$/.test(x.zip) && x.town && x.county && x.spot >= 0 && x.spot < 22 && x.lat > 39.6 && x.lat < 40.7 && x.lon < -74.6 && x.lon > -76.2 && x.old >= 0));
 });
 test('sample emails go only to the owners', () => { const w = ready(); signup(w, 'near@example.com', '19060'); w.fire('onNewFormLead'); eq(w.call('sampleStormEmails').ok, true); eq(w.mails.length, 4); assert(w.mails.every((m) => ['owner@example.com', 'tigercustom@gmail.com'].includes(m.to) && m.subject.startsWith('SAMPLE: '))); });

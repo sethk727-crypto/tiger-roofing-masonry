@@ -1199,7 +1199,9 @@ const DAYS_AHEAD = 3;      // forecasts further out change too much to act on
 const NEAR_MILES = 6;      // how close hail or damage has to be reported to count as "near you"
 const EMAIL_LEVEL = 2;     // from this level up, storm emails go out
 const KEEP_BACK = 25;      // of the 100 emails a day Gmail allows, left for lead alerts
-const SITE_ADDRESS = '3512 West Chester Pike, Newtown Square, PA 19073';
+// Mailing address at the bottom of storm emails; the law requires one. This file is public, so it is blank
+// here and filled in only in the private copy. Once saved, later pastes of this file keep it.
+const MAIL_ADDRESS = '';
 
 // Forecast squares of the National Weather Service in Philadelphia: x, y, latitude, longitude.
 const SPOTS = '47,81,40.01,-75.23|42,74,39.87,-75.39|51,86,40.10,-75.11|44,93,40.27,-75.26|57,90,40.18,-74.91|41,84,40.09,-75.39|38,95,40.35,-75.44|49,97,40.35,-75.10|30,79,40.02,-75.72|26,68,39.78,-75.89|44,105,40.53,-75.21|32,90,40.26,-75.62|50,79,39.95,-75.17|35,72,39.86,-75.60|38,81,40.04,-75.48|22,74,39.94,-75.97|28,82,40.10,-75.75|49,103,40.49,-75.09|51,94,40.28,-75.06|55,94,40.26,-74.94|40,101,40.46,-75.35|20,65,39.75,-76.07';
@@ -1302,7 +1304,7 @@ function zipList_() {
 }
 
 // The ZIP code entry for an address, or null. A ZIP code wins; otherwise the last town named,
-// so "3512 West Chester Pike, Newtown Square" is Newtown Square.
+// so "12 West Chester Pike, Newtown Square" is Newtown Square.
 function place_(address) {
   const text = String(address || ''), list = zipList_();
   const nums = (text.match(/\b1[89]\d{3}\b/g) || []).reverse();
@@ -1537,10 +1539,16 @@ function subscribers_() {
 }
 function stopCode_(email) { return sha_(prop_('TOKEN') + '|stop|' + email).slice(0, 32); }
 
+function mailAddress_() {
+  if (MAIL_ADDRESS && prop_('MAIL_ADDRESS') !== MAIL_ADDRESS) setProp_('MAIL_ADDRESS', MAIL_ADDRESS);
+  return MAIL_ADDRESS || prop_('MAIL_ADDRESS') || '';
+}
+
 // Sends what is due: one email per person before a storm and one after, at most one of each
 // a week, only 8 AM to 7 PM. Whatever does not fit in today's email limit goes out later.
 function stormEmails_() {
   const now = wall_(new Date()), today = now.slice(0, 10), hour = Number(now.slice(11, 13));
+  if (!mailAddress_()) return console.error('Storm emails are waiting for a mailing address (MAIL_ADDRESS).');
   if (prop_('STORM_EMAILS') === 'off' || !prop_('APP_URL') || hour < 8 || hour >= 19) return; // no app address yet means no working unsubscribe link
   const plan = planState_(), storm = nextStorm_(plan);
   const hit = plan.hit && plan.hit.day >= addDays_(today, -4) && plan.hit.day < today ? plan.hit : null;
@@ -1586,6 +1594,7 @@ function stormEmails(k, on) {
 // Sends the owners both emails, filled in with a made-up storm, so they can see them.
 function sampleStormEmails(k) {
   return guarded_(k, function () {
+    if (!mailAddress_()) fail_('Storm emails need a mailing address first. Paste in the copy of the code that has it.');
     const z = place_('19060'), today = ymd_(new Date()), v = [2, 55, 0, 1.5, 0, 0];
     const both = [beforeMail_({ day: addDays_(today, 2), spots: { [z.spot]: v } }, z), afterMail_({ day: addDays_(today, -1), hail: 0, points: [] }, z)];
     recipients_().forEach(function (to) { both.forEach(function (m) { sendTo_(to, Object.assign({}, m, { subject: 'SAMPLE: ' + m.subject })); }); });
@@ -1654,13 +1663,13 @@ function sendTo_(email, m) {
   MailApp.sendEmail({
     to: email, subject: oneLine_(m.subject).slice(0, 180), name: COMPANY, replyTo: COMPANY_EMAIL,
     body: [m.big].concat(m.text, m.title, m.list.map(function (x) { return '- ' + x; }).join('\n'), 'Call (610) 656-3960', 'Or pick a day: ' + book, m.ps,
-      COMPANY + ', ' + SITE_ADDRESS + '\nPA Home Improvement Contractor registration PA191413\nYou signed up for storm alerts on our website. Unsubscribe: ' + stop).join('\n\n'),
+      COMPANY + ', ' + mailAddress_() + '\nPA Home Improvement Contractor registration PA191413\nYou signed up for storm alerts on our website. Unsubscribe: ' + stop).join('\n\n'),
     htmlBody: '<div style="background:#ececef;padding:20px 10px"><div style="max-width:560px;margin:0 auto;background:#fff;color:#1c1c20;font-family:Arial,Helvetica,sans-serif">' +
       '<div style="background:#0a0a0c;padding:20px;border-bottom:4px solid #f97316;text-align:center"><img src="' + SITE + '/tiger-logo.png" width="104" alt="' + esc_(COMPANY) + '" style="border:0;color:#fff;font-size:18px;font-weight:bold"></div>' +
       '<div style="padding:28px 26px 12px"><h1 style="margin:0 0 14px;font-size:26px;line-height:1.25">' + esc_(m.big) + '</h1>' + m.text.map(function (t) { return p(t); }).join('') + p(m.title, 'font-weight:bold;margin-bottom:8px') +
       '<ul style="margin:0 0 20px;padding-left:22px;font-size:16px;line-height:1.6">' + m.list.map(function (x) { return '<li>' + esc_(x) + '</li>'; }).join('') + '</ul>' +
       button('tel:+16106563960', 'Call (610) 656-3960', '#f97316', '#0a0a0c') + button(esc_(book), 'Pick a day for my free check', '#ffffff', '#0a0a0c') + p(m.ps, 'margin-top:20px') + '</div>' +
-      '<div style="padding:18px 26px;background:#f6f6f8;font-size:12px;line-height:1.6;color:#55555e">' + esc_(COMPANY) + ', ' + SITE_ADDRESS + '<br>PA Home Improvement Contractor registration PA191413<br>' +
+      '<div style="padding:18px 26px;background:#f6f6f8;font-size:12px;line-height:1.6;color:#55555e">' + esc_(COMPANY) + ', ' + esc_(mailAddress_()) + '<br>PA Home Improvement Contractor registration PA191413<br>' +
       'You get this because you signed up for storm alerts on our website. <a href="' + esc_(stop) + '" style="color:#55555e">Unsubscribe</a></div></div></div>'
   });
 }
